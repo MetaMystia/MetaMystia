@@ -41,8 +41,11 @@ public static class MissionNodeRegistry
     {
         Log.Debug($"Registering MissionNode {config.title}({config.debugLabel})");
         var missionNode = config.ToMissionNode();
-        var success = DataBaseScheduler.allNodes.TryAdd(missionNode.label, missionNode);
-        Log.Info($"Registered MissionNode {config.title}({config.label}): Success: {success}");
+        // 事件和任务共用 allNodes，同名时后注册的不生效。
+        if (DataBaseScheduler.allNodes.TryAdd(missionNode.label, missionNode))
+            Log.Info($"Registered MissionNode {config.title}({config.label})");
+        else
+            Log.Error($"MissionNode {config.title}({config.label}) not registered: label already used by another event or mission");
     }
     internal static void RegisterAllMissionNodesMapping() => MissionNodeConfigs.ToList().ForEach(RegisterMissionNodeMapping);
     private static void RegisterMissionNodeMapping(MissionNodeConfig config)
