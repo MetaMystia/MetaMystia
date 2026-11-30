@@ -101,8 +101,11 @@ public static class EventNodeRegistry
     private static void RegisterEventNode(EventNodeConfig config)
     {
         var eventNode = config.ToEventNode();
-        var success = DataBaseScheduler.allNodes.TryAdd(config.label, eventNode);
-        Log.Info($"Registering EventNode {config.debugLabel}({config.label}), success: {success}");
+        // 事件和任务共用 allNodes，同名时后注册的不生效。
+        if (DataBaseScheduler.allNodes.TryAdd(config.label, eventNode))
+            Log.Info($"Registered EventNode {config.debugLabel}({config.label})");
+        else
+            Log.Error($"EventNode {config.debugLabel}({config.label}) not registered: label already used by another event or mission");
     }
 
 
