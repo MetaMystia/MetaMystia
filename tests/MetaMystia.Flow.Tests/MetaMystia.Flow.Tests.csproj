@@ -17,6 +17,7 @@
     <Compile Include="../../src/MetaMystia.Mod/Managers/GameFlow.Transitions.cs" Link="GameFlow.Transitions.cs" />
     <Compile Include="../../src/MetaMystia.Mod/Patches/Common/IzakayaSelectorPanelPatch.cs" Link="IzakayaSelectorPanelPatch.cs" />
     <Compile Include="../../src/MetaMystia.Mod/Patches/HarmonyPrefixFlow.cs" Link="HarmonyPrefixFlow.cs" />
+    <Compile Include="../../src/MetaMystia.Mod/Console/CompletionFilter.cs" Link="CompletionFilter.cs" />
     <Compile Include="../../src/MetaMystia.Mod/Console/CompletionEngine.cs" Link="CompletionEngine.cs" />
     <Compile Include="../../src/MetaMystia.Mod/UI/PlayerPresenceNotice.cs" Link="PlayerPresenceNotice.cs" />
   </ItemGroup>

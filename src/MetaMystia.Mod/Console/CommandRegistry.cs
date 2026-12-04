@@ -11,7 +11,7 @@ using MetaMystia.UI;
 
 namespace MetaMystia.ConsoleSystem;
 
-public readonly record struct Suggestion(string Label, string? Detail);
+public readonly record struct Suggestion(string Label, string? Detail, bool AppendSpace = true);
 
 /// <param name="Start">被补全片段在输入中的起始位置（含开头的 '/'）。</param>
 /// <param name="Usage">当前命令用法，正在输入的参数已高亮；不在命令参数位置时为 null。</param>
@@ -101,24 +101,15 @@ public static class CommandRegistry
         int argIndex = words.Length - depth;
         var candidates = new List<Suggestion>();
         if (argIndex == 0)
-            candidates.AddRange(Visible(command).Select(c => new Suggestion(c.Name, c.Description)));
+            candidates.AddRange(Visible(command).Select(c =>
+                new Suggestion(c.Name, c.Description, c.Subcommands.Count > 0 || c.Arguments.Count > 0)));
         var argument = ArgumentAt(command, argIndex);
         if (argument != null)
             candidates.AddRange(argument.GetCompletions().Select(c => new Suggestion(c.Label, null)));
         string? usage = command != _root && (argument != null || command.Subcommands.Count == 0)
             ? Usage(command, argIndex) + (string.IsNullOrEmpty(argument?.Description) ? "" : ConsoleFormat.Dim("  " + argument.Description))
             : null;
-        return new CompletionResult(start, Filter(candidates, partial), usage);
-    }
-
-    private static List<Suggestion> Filter(List<Suggestion> candidates, string partial)
-    {
-        var distinct = candidates.GroupBy(s => s.Label, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
-        var prefix = distinct.Where(s => s.Label.StartsWith(partial, StringComparison.OrdinalIgnoreCase));
-        var contains = distinct.Where(s => !s.Label.StartsWith(partial, StringComparison.OrdinalIgnoreCase)
-            && s.Label.Contains(partial, StringComparison.OrdinalIgnoreCase));
-        var items = prefix.Concat(contains).ToList();
-        return items.Count == 1 && items[0].Label.Equals(partial, StringComparison.OrdinalIgnoreCase) ? [] : items;
+        return new CompletionResult(start, CompletionFilter.Apply(candidates, partial), usage);
     }
 
     private static Command? FindSubcommand(Command command, string name)

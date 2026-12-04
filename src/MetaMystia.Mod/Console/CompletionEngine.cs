@@ -79,10 +79,11 @@ public sealed class CompletionEngine
         return _applied = _text[.._start] + Items[Selected].Label;
     }
 
-    /// <summary>确认第 index 项并补空格，随后给出下一级候选。</summary>
+    /// <summary>确认第 index 项，按需补空格并给出下一级候选。</summary>
     public string Accept(int index)
     {
-        string text = _text[.._start] + Items[index].Label + " ";
+        string text = _text[.._start] + Items[index].Label + (Items[index].AppendSpace ? " " : "");
+        _applied = null;
         Refresh(text);
         return text;
     }
