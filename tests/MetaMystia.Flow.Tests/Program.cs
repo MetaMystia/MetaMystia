@@ -339,6 +339,7 @@ GameFlow.Destination = DayDestination.Business;
 PlayerManager.Peers.Clear();
 Check(!RoomTimeStop.Intercepts, "没有同房玩家时保留单机时停");
 ConsoleCompletionChecks.Run(Check);
+ConsoleHistoryChecks.Run(Check);
 PlayerPresenceChecks.Run(Check);
 YuyukoPrepChecks.Run(Check);
 CoreChecks.Run(Check);

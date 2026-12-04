@@ -212,6 +212,7 @@
     "HelpHeader": "命令列表",
     "CmdDescHelp": "显示帮助",
     "CmdDescClear": "清空控制台",
+    "CmdDescClearHistory": "清除命令历史",
     "CmdDescGet": "查询游戏状态",
     "CmdDescMp": "联机命令",
     "CmdDescSkin": "皮肤管理",

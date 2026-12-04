@@ -212,6 +212,7 @@
     "HelpHeader": "Commands",
     "CmdDescHelp": "Show this help",
     "CmdDescClear": "Clear console",
+    "CmdDescClearHistory": "Clear command history",
     "CmdDescGet": "Query game state",
     "CmdDescMp": "Multiplayer commands",
     "CmdDescSkin": "Skin management",

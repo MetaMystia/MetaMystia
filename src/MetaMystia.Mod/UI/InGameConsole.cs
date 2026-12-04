@@ -127,6 +127,12 @@ public static partial class InGameConsole
         _layoutDirty = true;
     }
 
+    public static void ClearHistory()
+    {
+        _history.Clear();
+        SaveHistory();
+    }
+
     private static void DrainPending()
     {
         float now = Time.unscaledTime;

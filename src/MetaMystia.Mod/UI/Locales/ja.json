@@ -212,6 +212,7 @@
     "HelpHeader": "コマンド一覧",
     "CmdDescHelp": "ヘルプを表示",
     "CmdDescClear": "コンソールをクリア",
+    "CmdDescClearHistory": "コマンド履歴を削除",
     "CmdDescGet": "ゲーム状態を照会",
     "CmdDescMp": "マルチプレイコマンド",
     "CmdDescSkin": "スキン管理",

@@ -212,6 +212,7 @@
     "HelpHeader": "명령 목록",
     "CmdDescHelp": "도움말 표시",
     "CmdDescClear": "콘솔 지우기",
+    "CmdDescClearHistory": "명령 기록 지우기",
     "CmdDescGet": "게임 상태 조회",
     "CmdDescMp": "멀티플레이 명령",
     "CmdDescSkin": "스킨 관리",

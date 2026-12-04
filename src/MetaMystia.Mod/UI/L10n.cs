@@ -266,6 +266,7 @@ public enum TextId
     HelpHeader,
     CmdDescHelp,
     CmdDescClear,
+    CmdDescClearHistory,
     CmdDescGet,
     CmdDescMp,
     CmdDescSkin,
