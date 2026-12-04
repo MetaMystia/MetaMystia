@@ -112,6 +112,7 @@ public enum TextId
     MpConnecting,
     MpDisconnected,
     MpUnknownSubcommand,
+    MpStatusOnlinePlayers,
 
     // Network Error Messages
     ModVersionMismatch,
