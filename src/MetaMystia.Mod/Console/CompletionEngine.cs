@@ -35,6 +35,9 @@ public sealed class CompletionEngine
 
     public CompletionEngine(Func<string, CompletionResult?> complete) => _complete = complete;
 
+    /// <summary>有候选且未在浏览历史时，↑↓ 操作候选。</summary>
+    public bool CanNavigate(bool browsingHistory) => HasItems && !browsingHistory;
+
     /// <summary>输入变化时调用；由本类填入的文本不会重置轮换状态。</summary>
     public void Refresh(string text)
     {

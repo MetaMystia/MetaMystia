@@ -275,8 +275,7 @@ public static partial class InGameConsole
 
     private static void Navigate(int direction)
     {
-        // 只输入了 / 或正在浏览历史时 ↑↓ 用于历史，其余情况在候选中选择。
-        if (_completion.HasItems && !_history.IsBrowsing && (_completion.IsEngaged || _text.Length > 1))
+        if (_completion.CanNavigate(_history.IsBrowsing))
         {
             _completion.Move(direction);
             _caretRestore = _caretBefore;
