@@ -30,13 +30,13 @@ public sealed class CompletionEngine
     /// <summary>已按 Tab 或在列表中选择过，此时 ↑↓ 与 Esc 作用于列表。</summary>
     public bool IsEngaged { get; private set; }
 
-    /// <summary>用方向键选中了尚未填入的候选。</summary>
-    public bool HasPendingSelection => HasItems && IsEngaged && (_applied == null || Selected != _appliedIndex);
-
     public CompletionEngine(Func<string, CompletionResult?> complete) => _complete = complete;
 
     /// <summary>有候选且未在浏览历史时，↑↓ 操作候选。</summary>
     public bool CanNavigate(bool browsingHistory) => HasItems && !browsingHistory;
+
+    public string? AcceptHighlighted(bool browsingHistory) =>
+        CanNavigate(browsingHistory) ? Accept(Selected) : null;
 
     /// <summary>输入变化时调用；由本类填入的文本不会重置轮换状态。</summary>
     public void Refresh(string text)

@@ -269,6 +269,9 @@ public static partial class InGameConsole
             else if (Input.GetKeyDown(KeyCode.DownArrow)) Navigate(1);
             else if (Input.GetKeyDown(KeyCode.PageUp)) PageScroll(-1);
             else if (Input.GetKeyDown(KeyCode.PageDown)) PageScroll(1);
+            else if (Input.GetKeyDown(KeyCode.RightArrow) &&
+                     _completion.AcceptHighlighted(_history.IsBrowsing) is { } accepted)
+                SetText(accepted, refresh: false);
         }
         HandlePointer();
     }
@@ -304,9 +307,9 @@ public static partial class InGameConsole
 
     private static void OnSubmit(string text)
     {
-        if (_completion.HasPendingSelection)
+        if (_completion.AcceptHighlighted(_history.IsBrowsing) is { } completed)
         {
-            SetText(_completion.Accept(_completion.Selected), refresh: false);
+            SetText(completed, refresh: false);
             return;
         }
         text = text.Trim();
