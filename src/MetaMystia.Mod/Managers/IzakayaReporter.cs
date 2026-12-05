@@ -84,25 +84,25 @@ public static class IzakayaReporter
         }
     }
 
-    public static async Task ReportOtherEventAsync(string category, string action, string name = null)
+    public static async Task ReportOtherEventAsync(string action, string name = null)
     {
         if (PluginManager.DEBUG || !isOtherEventEnabled) return;
-        await ReportEventAsync(category, action, name).ConfigureAwait(false);
+        await ReportEventAsync(action, name).ConfigureAwait(false);
     }
 
     private static Task ReportRunEventAsync(string version) =>
         PluginManager.DEBUG || !isRunEventEnabled
             ? Task.CompletedTask
-            : ReportEventAsync("Client", "Run", version);
+            : ReportEventAsync("Run", version);
 
-    private static async Task ReportEventAsync(string category, string action, string name)
+    private static async Task ReportEventAsync(string action, string name)
     {
         var details = string.IsNullOrEmpty(name)
-            ? $"category={category} action={action}"
-            : $"category={category} action={action} name={name}";
+            ? $"action={action}"
+            : $"action={action} name={name}";
         try
         {
-            await izakayaService.ReportEventAsync(category, action, name).ConfigureAwait(false);
+            await izakayaService.ReportEventAsync(action, name).ConfigureAwait(false);
             Log.Info($"Event {details} result=success");
         }
         catch (Exception error)
