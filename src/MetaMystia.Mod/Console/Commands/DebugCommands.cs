@@ -36,6 +36,13 @@ public static class DebugCommands
         });
         debugCmd.AddCommand(killCmd);
 
+        // /debug close
+        var closeCmd = new Command("close", TextId.DebugDescClose.Get());
+        closeCmd.SetHandler(ctx => ctx.Log(IzakayaCloseMessage.TryForceLocalClose()
+            ? TextId.DebugClosed.Get()
+            : ConsoleFormat.Err(TextId.DebugCloseNotInBusiness.Get())));
+        debugCmd.AddCommand(closeCmd);
+
         debugCmd.SetHandler(ctx =>
         {
             ctx.Log(MetaMystia.UI.MultiplayerStatus.DebugText);
