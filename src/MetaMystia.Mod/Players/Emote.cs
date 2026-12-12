@@ -67,6 +67,7 @@ public static class Emote
     private static readonly Dictionary<int, GameObject> bubbles = [];
     private const float BubbleGap = 0.1f, BubbleRise = 0.1f, BubblePop = 0.15f, BubbleFade = 0.4f;
     private static readonly HashSet<(int, EmoteType)> playing = [];
+    private static readonly HashSet<int> effects = [];
     private static PartnerBossInfoFuto futo;
 
     /// <summary>布都的伙伴资料，属于 DLC3；未加载该 DLC 时为 null。</summary>
@@ -146,14 +147,17 @@ public static class Emote
     {
         var key = (unit.GetInstanceID(), emote);
         var effect = Object.Instantiate(prefab, unit.transform, false);
+        int effectId = effect.GetInstanceID();
+        effects.Add(effectId);
         effect.transform.localPosition = localPosition;
         yield return new WaitForSeconds(Duration);
         if (effect != null) Object.Destroy(effect);
+        effects.Remove(effectId);
         playing.Remove(key);
     }
 
     // 角色根节点带 SortingGroup，子节点只在组内排序；气泡放在场景根下逐帧跟随，排在 OnTop 层。
-    // 高度取角色下可见渲染器的最高处，避开玩家名标签。同一角色同时只显示一个气泡，新气泡替换旧的。
+    // 高度取角色下可见渲染器的最高处（不含特效类表情），避开玩家名标签。同一角色同时只显示一个气泡，新气泡替换旧的。
     private static IEnumerator Bubble(CharacterControllerUnit unit, EmoteType emote, Sprite sprite)
     {
         int id = unit.GetInstanceID();
@@ -165,7 +169,8 @@ public static class Emote
         renderer.sortingLayerName = "OnTop";
         float top = unit.mainRenderer.bounds.max.y;
         foreach (var child in unit.GetComponentsInChildren<Renderer>())
-            top = Mathf.Max(top, child.bounds.max.y);
+            if (!InEffect(child.transform, unit.transform))
+                top = Mathf.Max(top, child.bounds.max.y);
         float height = top - unit.transform.position.y + sprite.bounds.extents.y + BubbleGap;
         for (float t = 0f; t < Duration && bubble != null && unit != null; t += Time.deltaTime)
         {
@@ -178,6 +183,13 @@ public static class Emote
         if (bubble != null) Object.Destroy(bubble);
         if (bubbles.TryGetValue(id, out var current) && current == bubble) bubbles.Remove(id);
         playing.Remove((id, emote));
+    }
+
+    private static bool InEffect(Transform node, Transform root)
+    {
+        for (; node != null && node != root; node = node.parent)
+            if (effects.Contains(node.gameObject.GetInstanceID())) return true;
+        return false;
     }
 
     /// <summary>平移角色根节点下除阴影外的子节点。</summary>
