@@ -14,6 +14,8 @@ namespace MetaMystia.Multiplayer.Messages;
 [MemoryPackable]
 public partial class IzakayaCloseMessage : MultiplayerMessage
 {
+    /// <summary>房主强制打烊：不等客人离场，客机同样清空占桌。</summary>
+    public bool Force { get; set; }
 
     /// <summary>
     /// 客机收到主机广播的打烊命令 → 设置允许打烊标志并直接触发打烊流程
@@ -33,17 +35,17 @@ public partial class IzakayaCloseMessage : MultiplayerMessage
         using (Bypass.Enter(eventManager))
         {
             NightSceneEventManagerPatch.StopInstantiationLoopAndCloseIzakaya_ReversePatch(eventManager);
-            UnblockClientCloseWait(eventManager);
+            UnblockClientCloseWait(eventManager, Force);
         }
     }
 
     /// <summary>
     /// 主机 → 所有客机：广播打烊命令
     /// </summary>
-    public static void Send()
+    public static void Send(bool force = false)
     {
         if (!GameSession.IsRoomHost) return;
-        new IzakayaCloseMessage().Enqueue();
+        new IzakayaCloseMessage { Force = force }.Enqueue();
     }
 
     /// <summary>
@@ -60,8 +62,8 @@ public partial class IzakayaCloseMessage : MultiplayerMessage
         using (Bypass.Enter(eventManager))
         {
             NightSceneEventManagerPatch.StopInstantiationLoopAndCloseIzakaya_ReversePatch(eventManager);
-            ForceUnblockClientCloseWait(eventManager);
-            if (GameSession.IsRoomHost) Send();
+            PrepareClientCloseWait(eventManager, forceClearOccupiedDesks: true);
+            Send(force: true);
         }
 
         return true;
@@ -71,15 +73,10 @@ public partial class IzakayaCloseMessage : MultiplayerMessage
     /// 客机 <see cref="GuestsManager.OnWaitForAllGuestToLeave"/> 依赖 occupiedDesks 清空且 CanCloseIzakaya 为真。
     /// 联机下 occupiedDesks 由 ReplayTrySendToSeat 写入，但 LeaveFromDesk 平时被 Prefix 跳过，desync 后会残留幽灵占桌。
     /// </summary>
-    private static void UnblockClientCloseWait(EventManager eventManager)
+    private static void UnblockClientCloseWait(EventManager eventManager, bool force)
     {
         if (!GameSession.IsRoomClient) return;
-        PrepareClientCloseWait(eventManager, forceClearOccupiedDesks: false);
-    }
-
-    private static void ForceUnblockClientCloseWait(EventManager eventManager)
-    {
-        PrepareClientCloseWait(eventManager, forceClearOccupiedDesks: true);
+        PrepareClientCloseWait(eventManager, forceClearOccupiedDesks: force);
     }
 
     private static void PrepareClientCloseWait(EventManager eventManager, bool forceClearOccupiedDesks)
