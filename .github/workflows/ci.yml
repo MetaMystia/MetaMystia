@@ -83,6 +83,9 @@ jobs:
       - name: 流程测试
         run: dotnet run --project tests/MetaMystia.Flow.Tests -c Release
 
+      - name: 控制台测试
+        run: dotnet run --project tests/MetaMystia.Console.Tests -c Release
+
       - name: 部署流程测试
         run: dotnet run --project tests/MetaMystia.Hosting.Tests -c Release
 

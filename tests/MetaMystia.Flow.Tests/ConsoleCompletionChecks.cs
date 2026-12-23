@@ -5,8 +5,14 @@ using MetaMystia.ConsoleSystem;
 
 namespace MetaMystia.ConsoleSystem
 {
-    public readonly record struct Suggestion(string Label, string? Detail, bool AppendSpace = true);
-    public sealed record CompletionResult(int Start, List<Suggestion> Items, string? Usage);
+    public readonly record struct Suggestion(string Label, string? Detail, bool AppendSpace = true)
+    {
+        public string? InsertText { get; init; }
+    }
+    public sealed record CompletionResult(int Start, List<Suggestion> Items, string? Usage)
+    {
+        public bool SubmitWhenUnengaged { get; init; }
+    }
 }
 
 static class ConsoleCompletionChecks

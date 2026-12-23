@@ -26,6 +26,7 @@ public sealed class CompletionEngine
     public string Partial => _text[_start..];
     public bool HasItems => !_dismissed && Items.Count > 0;
     public bool IsVisible => !_dismissed && (Items.Count > 0 || Usage != null);
+    public bool SubmitWhenUnengaged { get; private set; }
 
     /// <summary>已按 Tab 或在列表中选择过，此时 ↑↓ 与 Esc 作用于列表。</summary>
     public bool IsEngaged { get; private set; }
@@ -49,6 +50,7 @@ public sealed class CompletionEngine
         var result = _complete(text);
         Items = result?.Items ?? [];
         Usage = result?.Usage;
+        SubmitWhenUnengaged = result?.SubmitWhenUnengaged ?? false;
         _start = result?.Start ?? text.Length;
         Selected = 0;
         Offset = 0;
@@ -76,13 +78,15 @@ public sealed class CompletionEngine
         IsEngaged = true;
         if (Items.Count == 1) return Accept(Selected);
         _appliedIndex = Selected;
-        return _applied = _text[.._start] + Items[Selected].Label;
+        var item = Items[Selected];
+        return _applied = _text[.._start] + (item.InsertText ?? item.Label);
     }
 
     /// <summary>确认第 index 项，按需补空格并给出下一级候选。</summary>
     public string Accept(int index)
     {
-        string text = _text[.._start] + Items[index].Label + (Items[index].AppendSpace ? " " : "");
+        var item = Items[index];
+        string text = _text[.._start] + (item.InsertText ?? item.Label) + (item.AppendSpace ? " " : "");
         _applied = null;
         Refresh(text);
         return text;
@@ -100,6 +104,7 @@ public sealed class CompletionEngine
         _text = "";
         Items = [];
         Usage = null;
+        SubmitWhenUnengaged = false;
         _dismissed = false;
         IsEngaged = false;
     }
