@@ -107,7 +107,7 @@
 
 `tools/deploy/` 提供 Gateway、实例 systemd 单元及部署脚本。`/etc/metamystia-hosting/deploy.json` 仅 root 可读，包含 `gatewayUrl`、`gatewayToken`、`instanceToken`。Gateway 环境配置放在同目录的 `gateway.env`。
 
-游戏 Release 或手动 `Deploy server` 启动新实例，完成实际握手后向 Gateway 登记，再依次发送旧实例退役请求。部署锁避免并发，失败不覆盖已有实例目录。`replaces=auto` 选择当前接客实例，`-` 表示不退役。普通实例发布不停止或部署 Gateway。
+游戏 Release 或手动 `Deploy server` 启动新实例（Release 事件遇到同一标签已部署成功则跳过），完成实际握手后向 Gateway 登记，再依次发送旧实例退役请求。部署锁避免并发，失败不覆盖已有实例目录。`replaces=auto` 选择当前接客实例，`-` 表示不退役。普通实例发布不停止或部署 Gateway。
 
 Gateway 只有独立的 `Deploy gateway (manual)` 按钮，仅允许 main 分支并需勾选断线确认。先构建、测试、上传，之后才停止旧入口、替换并启动；保留路由文件。启动检查失败恢复上一版。此操作断开所有转发连接，不承诺无缝更新。systemd 不自动重启 Gateway。
 
