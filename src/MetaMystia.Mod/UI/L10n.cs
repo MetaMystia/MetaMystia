@@ -28,6 +28,12 @@ public enum TextId
     PlayerListLoading,
     PlayerListStaff,
     PlayerListUnknown,
+    HotkeyOpenChat,
+    HotkeyOpenCommand,
+    HotkeyPlayerList,
+    HotkeyToggleStatus,
+    HotkeyLogBreak,
+    HotkeyEmoteWheel,
     BusinessStartWaiting,
     NetworkVersionDetails,
     NetworkProtocolMismatch,
@@ -106,6 +112,7 @@ public enum TextId
     MpConnecting,
     MpDisconnected,
     MpUnknownSubcommand,
+    MpStatusOnlinePlayers,
 
     // Network Error Messages
     ModVersionMismatch,
@@ -260,6 +267,7 @@ public enum TextId
     HelpHeader,
     CmdDescHelp,
     CmdDescClear,
+    CmdDescClearHistory,
     CmdDescGet,
     CmdDescMp,
     CmdDescSkin,
@@ -386,6 +394,20 @@ public enum TextId
     CmdDescEmote,
     EmoteNoCharacter,
     EmoteUnavailable,
+    EmoteNameFire,
+    EmoteNameShake,
+    EmoteNameJump,
+    EmoteNameHenshin,
+    EmoteNameSparkle,
+    EmoteNameSmoke,
+    EmoteNameExGood,
+    EmoteNameGood,
+    EmoteNameNormal,
+    EmoteNameBad,
+    EmoteNameExBad,
+    EmoteNameHeart,
+    EmoteNameHeartbreak,
+    EmoteNameExclaim,
 
     ConnectionVersionMismatch,
     ConnectionHandshakeTimeout,
@@ -398,6 +420,9 @@ public enum TextId
     MpDescJoin,
     MpDescLeave,
     DebugDescKill,
+    DebugDescClose,
+    DebugClosed,
+    DebugCloseNotInBusiness,
     ResourceExDescMap,
     DayMapDescList,
     DayMapDescGoto,
@@ -431,6 +456,11 @@ public enum TextId
     ConsoleErrExtraArgument,
     ConsoleErrMissingSubcommand,
     PlayerListTitle,
+    NetworkSendQueueFull,
+    NetworkReceiveQueueFull,
+    NetworkServerQueueFull,
+    NetworkPendingRequestsFull,
+    NetworkQueueActivity,
 }
 
 public static class L10n
@@ -456,7 +486,7 @@ public static class L10n
         using var stream = asm.GetManifestResourceStream(resourceName);
         if (stream == null)
         {
-            Plugin.Instance?.Log.LogWarning($"L10n resource not found: {resourceName}");
+            Log.Warning($"L10n resource not found: {resourceName}");
             return;
         }
         using var reader = new StreamReader(stream, System.Text.Encoding.UTF8);
@@ -468,17 +498,17 @@ public static class L10n
         if (!File.Exists(path))
         {
             if (warnIfMissing)
-                Plugin.Instance?.Log.LogWarning($"L10n override not found: {path}");
+                Log.Warning($"L10n override not found: {path}");
             return;
         }
         try
         {
             MergeJson(lang, File.ReadAllText(path, System.Text.Encoding.UTF8));
-            Plugin.Instance?.Log.LogInfo($"L10n override loaded ({lang}): {path}");
+            Log.Info($"L10n override loaded ({lang}): {path}");
         }
         catch (Exception ex)
         {
-            Plugin.Instance?.Log.LogWarning($"L10n override failed: {path} — {ex.Message}");
+            Log.Warning($"L10n override failed: {path} — {ex.Message}");
         }
     }
 
@@ -515,7 +545,7 @@ public static class L10n
             return;
         }
 
-        Plugin.Instance?.Log.LogWarning($"L10n override path not found: {path}");
+        Log.Warning($"L10n override path not found: {path}");
     }
 
     private static void MergeJson(Language lang, string json)

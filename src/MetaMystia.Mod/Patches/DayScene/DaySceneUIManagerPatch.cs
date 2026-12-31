@@ -12,8 +12,7 @@ using SgrYuki.Utils;
 namespace MetaMystia.Patch;
 
 [HarmonyPatch(typeof(DayScene.UI.UIManager))]
-[AutoLog]
-public partial class DaySceneUIManagerPatch
+public class DaySceneUIManagerPatch
 {
     [HarmonyPrefix]
     [HarmonyPatch(
@@ -33,8 +32,8 @@ public partial class DaySceneUIManagerPatch
         if (!CollabBehaviourComponentPatch.PendingCollabMenu.TryConsume()) return;
         configurationCallbacks = configurationCallbacks
             .ToIl2CppReferenceArray()
-            .AddLast(StoryReplayManager.CreateCollabMenuSelection())
-            .AddLast(GiftMailboxManager.CreateCollabMenuSelection())
+            .AddLast(StoryReplayManager.CollabMenuSelection)
+            .AddLast(GiftMailboxManager.CollabMenuSelection)
             .ToIl2CppReferenceArray();
     }
 }

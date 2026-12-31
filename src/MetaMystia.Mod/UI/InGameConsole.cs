@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -17,7 +18,6 @@ namespace MetaMystia.UI;
 /// <summary>
 /// 聊天与命令共用的控制台。T 打开聊天，/ 打开命令；关闭时在原位置短暂显示新消息。
 /// </summary>
-[AutoLog]
 public static partial class InGameConsole
 {
     private sealed class Entry
@@ -47,12 +47,21 @@ public static partial class InGameConsole
     private static ConsoleContext _context = null!;
     private static ConsoleHistory _history = null!;
     private static readonly CompletionEngine _completion = new(CommandRegistry.Complete);
+    private static readonly ConsolePager _pager = new();
     private static bool _open;
     private static GameObject? _previousSelection;
     private static string? _pendingOpen;
     private static float _pendingOpenAt;
+    private static int _repeatGeneration;
+    private static int _repeatPending;
+    private static int _repeatDirection;
+    private static KeyCode _repeatKey;
+    private static string _repeatText = "";
 
     public static bool IsOpen => _open;
+
+    public static void OpenPager(int pages, Action<int> showPage, Action showBoundary) =>
+        _pager.Open(pages, showPage, showBoundary);
 
     /// <summary>控制台打开，或在本帧刚关闭（提交的回车不应再触发其他快捷键）。</summary>
     public static bool HasKeyboardFocus => _open || _closedFrame == Time.frameCount;
@@ -126,6 +135,12 @@ public static partial class InGameConsole
         _scroll = 0f;
         ScrollToLatest();
         _layoutDirty = true;
+    }
+
+    public static void ClearHistory()
+    {
+        _history.Clear();
+        SaveHistory();
     }
 
     private static void DrainPending()
@@ -208,8 +223,8 @@ public static partial class InGameConsole
 
     private static string? OpenKeyText()
     {
-        if (Input.GetKeyDown(ConfigManager.KeyOpenCommand.Value)) return "/";
-        if (Input.GetKeyDown(ConfigManager.KeyOpenChat.Value)) return "";
+        if (Hotkeys.OpenCommand.WasPressedThisFrame()) return "/";
+        if (Hotkeys.OpenChat.WasPressedThisFrame()) return "";
         return null;
     }
 
@@ -232,6 +247,9 @@ public static partial class InGameConsole
 
     private static void Close()
     {
+        _pager.Reset();
+        _repeatGeneration++;
+        _repeatPending = 0;
         _open = false;
         _closedFrame = Time.frameCount;
         _drag = DragMode.None;
@@ -253,7 +271,15 @@ public static partial class InGameConsole
 
     private static void HandleInput()
     {
-        // 文本变化：打字、粘贴、删除。
+        if (_pager.IsOpen)
+        {
+            if (!string.IsNullOrEmpty(_field.text)) _pager.Reset();
+            else if (Input.compositionString.Length == 0)
+            {
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) _pager.Move(-1);
+                else if (Input.GetKeyDown(KeyCode.RightArrow)) _pager.Move(1);
+            }
+        }
         if (_field.text != _text)
         {
             SetText(_field.text, refresh: true, moveCaret: false);
@@ -266,18 +292,56 @@ public static partial class InGameConsole
             bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (Input.GetKeyDown(KeyCode.Tab) && _completion.Cycle(shift) is { } completed)
                 SetText(completed, refresh: false);
-            else if (Input.GetKeyDown(KeyCode.UpArrow)) Navigate(-1);
-            else if (Input.GetKeyDown(KeyCode.DownArrow)) Navigate(1);
+            else if (Input.GetKeyDown(KeyCode.UpArrow)) { Navigate(-1); StartRepeat(KeyCode.UpArrow, -1); }
+            else if (Input.GetKeyDown(KeyCode.DownArrow)) { Navigate(1); StartRepeat(KeyCode.DownArrow, 1); }
             else if (Input.GetKeyDown(KeyCode.PageUp)) PageScroll(-1);
             else if (Input.GetKeyDown(KeyCode.PageDown)) PageScroll(1);
+            else if (Input.GetKeyDown(KeyCode.RightArrow) &&
+                     _completion.AcceptHighlighted(_history.IsBrowsing) is { } accepted)
+                SetText(accepted, refresh: false);
+        }
+        if (_repeatPending != 0)
+        {
+            int generation = _repeatPending;
+            _repeatPending = 0;
+            if (generation == _repeatGeneration && _field.isFocused && _field.text == _repeatText
+                && Input.GetKey(_repeatKey) && Input.compositionString.Length == 0
+                && _completion.CanNavigate(_history.IsBrowsing))
+            {
+                _completion.Move(_repeatDirection);
+                _caretRestore = _caretBefore;
+                _popupDirty = true;
+            }
+            else _repeatGeneration++;
         }
         HandlePointer();
     }
 
+    private static void StartRepeat(KeyCode key, int direction)
+    {
+        _repeatGeneration++;
+        _repeatPending = 0;
+        if (!_completion.CanNavigate(_history.IsBrowsing) || PluginHost.Instance == null) return;
+        _repeatKey = key;
+        _repeatDirection = direction;
+        _repeatText = _field.text;
+        PluginHost.Instance.StartManagedCoroutine(RepeatNavigation(_repeatGeneration, key));
+    }
+
+    private static IEnumerator RepeatNavigation(int generation, KeyCode key)
+    {
+        yield return new WaitForSecondsRealtime(0.35f);
+        var interval = new WaitForSecondsRealtime(0.08f);
+        while (generation == _repeatGeneration && _open && Input.GetKey(key))
+        {
+            _repeatPending = generation;
+            yield return interval;
+        }
+    }
+
     private static void Navigate(int direction)
     {
-        // 只输入了 / 或正在浏览历史时 ↑↓ 用于历史，其余情况在候选中选择。
-        if (_completion.HasItems && !_history.IsBrowsing && (_completion.IsEngaged || _text.Length > 1))
+        if (_completion.CanNavigate(_history.IsBrowsing))
         {
             _completion.Move(direction);
             _caretRestore = _caretBefore;
@@ -306,9 +370,11 @@ public static partial class InGameConsole
 
     private static void OnSubmit(string text)
     {
-        if (_completion.HasPendingSelection)
+        if (!_completion.IsEngaged && (_completion.SubmitWhenUnengaged || CommandRegistry.CanExecuteWithoutArguments(text)))
+            _completion.Dismiss();
+        if (_completion.AcceptHighlighted(_history.IsBrowsing) is { } completed)
         {
-            SetText(_completion.Accept(_completion.Selected), refresh: false);
+            SetText(completed, refresh: false);
             return;
         }
         text = text.Trim();
@@ -363,7 +429,7 @@ public static partial class InGameConsole
         }
         catch (Exception ex)
         {
-            Log.LogWarning($"Failed to load console history: {ex.Message}");
+            Log.Warning($"Failed to load console history: {ex.Message}");
         }
     }
 
@@ -376,7 +442,7 @@ public static partial class InGameConsole
         }
         catch (Exception ex)
         {
-            Log.LogWarning($"Failed to save console history: {ex.Message}");
+            Log.Warning($"Failed to save console history: {ex.Message}");
         }
     }
 }

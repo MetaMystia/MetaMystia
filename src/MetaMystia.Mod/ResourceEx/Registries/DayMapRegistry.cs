@@ -18,7 +18,6 @@ using GameData.CoreLanguage;
 using GameData.CoreLanguage.Collections;
 using GameData.Profile;
 
-using MetaMiku;
 using MetaMystia.ResourceEx.Addressables;
 using MetaMystia.ResourceEx.Addressables.Providers;
 using MetaMystia.ResourceEx.AssetManagement;
@@ -26,8 +25,7 @@ using MetaMystia.ResourceEx.Models;
 
 namespace MetaMystia.ResourceEx.Registries;
 
-[AutoLog]
-public static partial class DayMapRegistry
+public static class DayMapRegistry
 {
     public const int FormatVersion = 3;
     public const int ChunkSize = 1024;
@@ -130,7 +128,7 @@ public static partial class DayMapRegistry
             RuntimeAddressables.TryGetReference<GameObject>(entry.Uri, out var reference);
             var c = entry.Config;
             var markerNames = c.spawnMarkers.Select(m => GetMarker(c.id, m.name)).ToArray();
-            DataBaseDay.mapData.ForceAddOrUpdateBoxedValue(entry.Label, new DaySceneMapProfile.MapNode
+            DataBaseDay.mapData.SetBoxedValue(entry.Label, new DaySceneMapProfile.MapNode
             {
                 mapName = entry.Label, parent = "", mapAssetReference = reference,
                 mapCollectableLabels = new Il2CppStringArray(0), mapSpawnMarkerLabels = new Il2CppStringArray(markerNames),

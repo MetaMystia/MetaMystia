@@ -1,10 +1,12 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 
 using TMPro;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.U2D;
 using UnityEngine.UI;
 
 using Common.UI;
@@ -14,8 +16,7 @@ namespace MetaMystia.UI;
 /// <summary>
 /// 模组界面共用的覆盖层画布、字体与配色。尺寸以 1080 高的参考分辨率计，随屏幕高度缩放。
 /// </summary>
-[AutoLog]
-public static partial class OverlayUi
+public static class OverlayUi
 {
     // 高于各场景的主画布（最高 32500）和 RootCanvas（32600，暂停菜单、淡入淡出、光标）。
     // 光标另设画布排到覆盖层之上。
@@ -45,6 +46,7 @@ public static partial class OverlayUi
     private static bool _fontLoadFailed;
     private static Canvas? _cursorCanvas;
     private static float _nextCursorCheck;
+    private static readonly Dictionary<string, SpriteAtlas?> _atlases = [];
 
     public static Vector2 Size => Root.rect.size;
 
@@ -177,6 +179,27 @@ public static partial class OverlayUi
         texture.Apply();
         var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0,
             SpriteMeshType.FullRect, new Vector4(SpriteRadius, SpriteRadius, SpriteRadius, SpriteRadius));
+        sprite.hideFlags = HideFlags.HideAndDontSave;
+        return sprite;
+    }
+
+    /// <summary>
+    /// 原版 Addressables 图集（资源名即地址）中的精灵。图集首次使用时同步加载，句柄不释放；
+    /// GetSprite 每次返回副本，由调用方缓存。
+    /// </summary>
+    public static Sprite? AtlasSprite(string atlas, string name)
+    {
+        if (!_atlases.TryGetValue(atlas, out var loaded))
+        {
+            loaded = Addressables.LoadAssetAsync<SpriteAtlas>((Il2CppSystem.Object)(Il2CppSystem.String)atlas).WaitForCompletion();
+            _atlases[atlas] = loaded;
+        }
+        var sprite = loaded?.GetSprite(name);
+        if (sprite == null)
+        {
+            Log.Warning($"Sprite {name} not found in {atlas}");
+            return null;
+        }
         sprite.hideFlags = HideFlags.HideAndDontSave;
         return sprite;
     }

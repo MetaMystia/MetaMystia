@@ -9,8 +9,7 @@ using static MetaMystia.Patch.HarmonyPrefixFlow;
 namespace MetaMystia.Patch;
 
 [HarmonyPatch(typeof(GameData.RunTime.Common.RunTimeAlbum))]
-[AutoLog]
-public partial class RunTimeAlbumPatch
+public class RunTimeAlbumPatch
 {
     [HarmonyPatch(nameof(RunTimeAlbum.TryRecordUsedDecoration))]
     [HarmonyPostfix]

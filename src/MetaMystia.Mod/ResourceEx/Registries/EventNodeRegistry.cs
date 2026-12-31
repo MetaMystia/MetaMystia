@@ -13,8 +13,7 @@ namespace MetaMystia.ResourceEx.Registries;
 /// <summary>
 /// 事件节点领域注册器：持有事件节点配置，负责注册与羁绊事件激活。
 /// </summary>
-[AutoLog]
-public static partial class EventNodeRegistry
+public static class EventNodeRegistry
 {
     private static readonly List<EventNodeConfig> EventNodeConfigs = new();
 
@@ -25,7 +24,7 @@ public static partial class EventNodeRegistry
         foreach (var eventNodeConfig in config.eventNodes)
         {
             EventNodeConfigs.Add(eventNodeConfig);
-            Log.LogInfo($"[{packageName}] Loaded config for event node {eventNodeConfig.debugLabel}");
+            Log.Debug($"[{packageName}] Loaded config for event node {eventNodeConfig.debugLabel}");
         }
     }
 
@@ -64,13 +63,20 @@ public static partial class EventNodeRegistry
 
         if (RunTimeScheduler.finishedEvents.Contains(prerequisiteEvent))
         {
-            Log.Info($"Kizuna event node for character {config.name}({config.id}) at bond level {currentBondLevel} already finished.");
+            Log.Debug($"Kizuna event node for character {config.name}({config.id}) at bond level {currentBondLevel} already finished.");
             return;
         }
 
         if (prerequisiteEvent is null || prerequisiteEvent.Equals(""))
         {
             Log.Warning($"No prerequisite event defined for character {config.name}({config.id}) at bond level {currentBondLevel}, skipping activation.");
+            return;
+        }
+
+        // 资源包改版删掉了前置事件，或提供它的包没有加载：排进去之后原生 RefEvent 会找不到节点。
+        if (!DataBaseScheduler.allNodes.ContainsKey(prerequisiteEvent))
+        {
+            Log.Warning($"Kizuna prerequisite event {prerequisiteEvent} for character {config.name}({config.id}) is not registered, skipping activation.");
             return;
         }
 
@@ -95,8 +101,11 @@ public static partial class EventNodeRegistry
     private static void RegisterEventNode(EventNodeConfig config)
     {
         var eventNode = config.ToEventNode();
-        var success = DataBaseScheduler.allNodes.TryAdd(config.label, eventNode);
-        Log.Info($"Registering EventNode {config.debugLabel}({config.label}), success: {success}");
+        // 事件和任务共用 allNodes，同名时后注册的不生效。
+        if (DataBaseScheduler.allNodes.TryAdd(config.label, eventNode))
+            Log.Info($"Registered EventNode {config.debugLabel}({config.label})");
+        else
+            Log.Error($"EventNode {config.debugLabel}({config.label}) not registered: label already used by another event or mission");
     }
 
 
@@ -109,7 +118,7 @@ public static partial class EventNodeRegistry
         }
         catch (Exception ex)
         {
-            Log.Error($"Failed to register EventNode mapping for {config.label}: {ex.Message}");
+            Log.Error($"Failed to register EventNode mapping for {config.label}: {ex}");
         }
     }
 

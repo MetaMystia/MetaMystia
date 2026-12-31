@@ -26,12 +26,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: 编译与测试服务端
+  check:
+    name: 检查是否已部署
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (!github.event.release.draft && !github.event.release.prerelease &&
       (github.event.action == 'published' || github.event.changes.make_latest.to == true))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      deployed: ${{ steps.runs.outputs.deployed }}
+    steps:
+      # 一次发布可能同时触发 published 与 edited，同一标签只部署一次。
+      - name: 查询该标签的成功部署
+        id: runs
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          url="$(gh run list --workflow deploy.yml --branch "$TAG" --status success --limit 1 --json url --jq '.[].url')"
+          if [[ -n "$url" ]]; then
+            echo "::notice::$TAG 已部署，跳过：$url"
+            echo 'deployed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: 编译与测试服务端
+    needs: check
+    if: needs.check.outputs.deployed != 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     outputs:

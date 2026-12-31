@@ -12,7 +12,6 @@ using GameData.Core.Collections.NightSceneUtility;
 using GameData.CoreLanguage;
 using GameData.CoreLanguage.Collections;
 
-using MetaMiku;
 using MetaMystia.ResourceEx.Models;
 using MetaMystia.ResourceEx.SpellCollection;
 using MetaMystia.ResourceEx.Vfx;
@@ -25,8 +24,7 @@ namespace MetaMystia.ResourceEx.Registries;
 /// 符卡注册器：按资源包 spells 声明创建对应的代码实现，并依游戏各数据库的初始化时机分步写入
 /// 语言、角色标记、符卡实例与立绘。本类不含任何具体符卡的内容。
 /// </summary>
-[AutoLog]
-public static partial class SpellRegistry
+public static class SpellRegistry
 {
     /// <summary>implementation → 代码实现。新增符卡实现时在此加一行。</summary>
     private static readonly Dictionary<string, Func<int, VfxBundle, SpellBaseEx>> Implementations = new()
@@ -54,7 +52,7 @@ public static partial class SpellRegistry
         foreach (var spellConfig in config.spells)
         {
             SpellConfigs.Add(spellConfig);
-            Log.LogInfo($"[{packageName}] Loaded config for spell {spellConfig.id} ({spellConfig.implementation})");
+            Log.Info($"[{packageName}] Loaded config for spell {spellConfig.id} ({spellConfig.implementation})");
         }
     }
 
@@ -69,13 +67,13 @@ public static partial class SpellRegistry
     {
         if (!Implementations.TryGetValue(config.implementation ?? string.Empty, out var implementation))
         {
-            Log.LogWarning($"符卡 {config.id} 的实现 {config.implementation} 不存在，跳过注册");
+            Log.Warning($"Spell {config.id} skipped: implementation {config.implementation} not found");
             return;
         }
 
         if (SpecialGuestRegistry.GetCharacterConfig(config.id) is not { } owner || string.IsNullOrWhiteSpace(owner.label))
         {
-            Log.LogError($"符卡 {config.id} 找不到对应的角色，跳过注册");
+            Log.Error($"Spell {config.id} skipped: owner character not found");
             return;
         }
 
@@ -83,21 +81,21 @@ public static partial class SpellRegistry
             string.IsNullOrWhiteSpace(config.negative?.name) || string.IsNullOrWhiteSpace(config.negative?.description) ||
             string.IsNullOrWhiteSpace(config.positive?.portrait) || string.IsNullOrWhiteSpace(config.negative?.portrait))
         {
-            Log.LogWarning($"符卡 {config.id} 缺少 positive/negative 的名称、说明或立绘路径，跳过注册");
+            Log.Warning($"Spell {config.id} skipped: positive/negative name, description or portrait path missing");
             return;
         }
 
         VfxBundle vfx = null;
         if (!string.IsNullOrWhiteSpace(config.vfxBundle) && !AssetBundleRegistry.TryGet(config.vfxBundle, out vfx))
         {
-            Log.LogWarning($"符卡 {config.id} 特效包未声明或加载失败: {config.vfxBundle}，跳过注册");
+            Log.Warning($"Spell {config.id} skipped: vfx bundle undeclared or failed to load: {config.vfxBundle}");
             return;
         }
 
         if (!TryGetSprite(config.positive.portrait, out var positive) ||
             !TryGetSprite(config.negative.portrait, out var negative))
         {
-            Log.LogError($"符卡 {config.id} 立绘加载失败，跳过注册");
+            Log.Error($"Spell {config.id} skipped: failed to load portrait");
             return;
         }
 
@@ -115,7 +113,7 @@ public static partial class SpellRegistry
         var pivot = config.portrayalPivot is [var x, var y] ? new Vector2(x, y) : DefaultPortrayalPivot;
 
         // il2cppinterop 把 ValueTuple 当带对象头的引用类型包装，直接 indexer 写入会把
-        // 对象头当字段数据写进去。这里只构造，写入时使用 ForceAddOrUpdateValueTuple。
+        // 对象头当字段数据写进去。这里只构造，写入时使用 SetBoxedValue。
         _pending.Add(new PendingSpell(
             spell,
             langs,
@@ -128,7 +126,7 @@ public static partial class SpellRegistry
     {
         if (T.CheckDependencies(vfx) is { } reason)
         {
-            Log.LogWarning($"符卡 {id} {reason}，跳过注册");
+            Log.Warning($"Spell {id} skipped: {reason}");
             return null;
         }
 
@@ -160,7 +158,7 @@ public static partial class SpellRegistry
     {
         foreach (var entry in _pending)
         {
-            DataBaseNight.SpecialGuestSpellPortrayal.ForceAddOrUpdateValueTuple(entry.Spell.SpellId, entry.Portrayal);
+            DataBaseNight.SpecialGuestSpellPortrayal.SetBoxedValue(entry.Spell.SpellId, entry.Portrayal);
             DataBaseNight.SpecialGuestSpell[entry.Spell.SpellId] = entry.Handle.Cast<IAssetHandle<SpellBase>>();
         }
     }

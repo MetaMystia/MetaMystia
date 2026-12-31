@@ -26,14 +26,18 @@ public sealed class CompletionEngine
     public string Partial => _text[_start..];
     public bool HasItems => !_dismissed && Items.Count > 0;
     public bool IsVisible => !_dismissed && (Items.Count > 0 || Usage != null);
+    public bool SubmitWhenUnengaged { get; private set; }
 
     /// <summary>已按 Tab 或在列表中选择过，此时 ↑↓ 与 Esc 作用于列表。</summary>
     public bool IsEngaged { get; private set; }
 
-    /// <summary>用方向键选中了尚未填入的候选。</summary>
-    public bool HasPendingSelection => HasItems && IsEngaged && (_applied == null || Selected != _appliedIndex);
-
     public CompletionEngine(Func<string, CompletionResult?> complete) => _complete = complete;
+
+    /// <summary>有候选且未在浏览历史时，↑↓ 操作候选。</summary>
+    public bool CanNavigate(bool browsingHistory) => HasItems && !browsingHistory;
+
+    public string? AcceptHighlighted(bool browsingHistory) =>
+        CanNavigate(browsingHistory) ? Accept(Selected) : null;
 
     /// <summary>输入变化时调用；由本类填入的文本不会重置轮换状态。</summary>
     public void Refresh(string text)
@@ -46,6 +50,7 @@ public sealed class CompletionEngine
         var result = _complete(text);
         Items = result?.Items ?? [];
         Usage = result?.Usage;
+        SubmitWhenUnengaged = result?.SubmitWhenUnengaged ?? false;
         _start = result?.Start ?? text.Length;
         Selected = 0;
         Offset = 0;
@@ -73,13 +78,16 @@ public sealed class CompletionEngine
         IsEngaged = true;
         if (Items.Count == 1) return Accept(Selected);
         _appliedIndex = Selected;
-        return _applied = _text[.._start] + Items[Selected].Label;
+        var item = Items[Selected];
+        return _applied = _text[.._start] + (item.InsertText ?? item.Label);
     }
 
-    /// <summary>确认第 index 项并补空格，随后给出下一级候选。</summary>
+    /// <summary>确认第 index 项，按需补空格并给出下一级候选。</summary>
     public string Accept(int index)
     {
-        string text = _text[.._start] + Items[index].Label + " ";
+        var item = Items[index];
+        string text = _text[.._start] + (item.InsertText ?? item.Label) + (item.AppendSpace ? " " : "");
+        _applied = null;
         Refresh(text);
         return text;
     }
@@ -96,6 +104,7 @@ public sealed class CompletionEngine
         _text = "";
         Items = [];
         Usage = null;
+        SubmitWhenUnengaged = false;
         _dismissed = false;
         IsEngaged = false;
     }

@@ -1,7 +1,6 @@
 using System;
 
 using BepInEx.Configuration;
-using UnityEngine;
 
 namespace MetaMystia;
 
@@ -27,8 +26,7 @@ public enum LiveMode
 
 
 
-[AutoLog]
-public static partial class ConfigManager
+public static class ConfigManager
 {
     public static ConfigFile Config => Plugin.Instance?.Config;
     public static ConfigEntry<bool> Debug;
@@ -64,11 +62,6 @@ public static partial class ConfigManager
     public static ConfigEntry<float> PlayerListY;
     public static ConfigEntry<int> PlayerListFontSize;
 
-    // Keybinds
-    public static ConfigEntry<KeyCode> KeyToggleLog;
-    public static ConfigEntry<KeyCode> KeyToggleStatus;
-    public static ConfigEntry<KeyCode> KeyOpenCommand;
-    public static ConfigEntry<KeyCode> KeyOpenChat;
     public static ConfigEntry<LiveMode> LiveStreamingMode;
 
     public static void InitConfigs()
@@ -168,16 +161,6 @@ public static partial class ConfigManager
         PlayerListFontSize = Config.Bind("PlayerList", "FontSize", 0,
             "Player list font size (1080p units, 0 = 17)\n玩家列表字体大小（按 1080p 计，0=17）");
 
-        // Keybinds
-        KeyToggleLog = Config.Bind("Keybinds", "ToggleLog", KeyCode.RightShift,
-            "Key to print debug log\n打印调试日志的按键");
-        KeyToggleStatus = Config.Bind("Keybinds", "ToggleStatus", KeyCode.Backslash,
-            "Key to toggle status text visibility\n切换状态栏可见性的按键");
-        KeyOpenCommand = Config.Bind("Keybinds", "OpenCommand", KeyCode.Slash,
-            "Key to open command console (with '/' prefix)\n打开命令控制台的按键（带 '/' 前缀）");
-        KeyOpenChat = Config.Bind("Keybinds", "OpenChat", KeyCode.T,
-            "Key to open chat\n打开聊天的按键");
-
         LiveStreamingMode = Config.Bind("General", "LiveMode", LiveMode.Off,
             "Live streaming privacy mode\n直播隐私模式\n" +
             "Off: disabled | Partial: mask player IDs, show untrusted zone outline | Full: mask IDs and chat text");
@@ -199,7 +182,7 @@ public static partial class ConfigManager
     }
     public static void SetPlayerId(string id)
     {
-        Log.Message($"Player ID {PlayerId.Value} set to: {id}");
+        Log.Info($"Player ID {PlayerId.Value} set to: {id}");
         PlayerId.Value = id;
     }
 }

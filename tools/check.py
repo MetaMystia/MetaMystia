@@ -1,4 +1,4 @@
-"""仓库一致性检查：文档链接、本地化键、网络消息登记、Harmony Patch 登记。用法：python tools/check.py"""
+"""仓库一致性检查：文档链接、本地化键、网络消息登记、Harmony Patch 登记、注入类的抽象成员。用法：python tools/check.py"""
 import json
 import re
 import subprocess
@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MOD = ROOT / "src/MetaMystia.Mod"
 NETWORK = ROOT / "src/MetaMystia.Network"
+LIB = MOD / "MystiaLib"
 LANGUAGES = ("zh-CN", "zh-TW", "en", "ja", "ko")
 errors = []
 
@@ -61,30 +62,51 @@ def check_messages():
     enum = set(re.findall(r"^\s*(\w+)\s*=\s*\d+\s*,?", re.search(r"enum GameMessageType[^{]*\{(.*?)\}", source, re.S).group(1), re.M))
     rules = set(re.findall(r"new\(\(ushort\)GameMessageType\.(\w+)", source))
     union = dict(re.findall(r"MemoryPackUnion\(\(ushort\)GameMessageType\.(\w+),\s*typeof\((\w+)\)\)", read(MOD / "Multiplayer/Messages/MultiplayerMessage.cs")))
-    type_of = {name: cls for cls, name in re.findall(r"^\s*(\w+)\s*=>\s*GameMessageType\.(\w+)\s*,", read(MOD / "Multiplayer/GameMessages.cs"), re.M)}
-    places = {"GameMessageRules": rules, "MemoryPackUnion": set(union), "GameMessages.TypeOf": set(type_of)}
+    places = {"GameMessageRules": rules, "MemoryPackUnion": set(union)}
     for place, names in places.items():
         for name in sorted(enum - names):
             errors.append(f"{place}: 未登记 GameMessageType.{name}")
         for name in sorted(names - enum):
             errors.append(f"{place}: GameMessageType 中没有 {name}")
-    for name in sorted(set(union) & set(type_of)):
-        if union[name] != type_of[name]:
-            errors.append(f"消息 {name}: MemoryPackUnion 为 {union[name]}，TypeOf 为 {type_of[name]}")
+    for cls in sorted({c for c in union.values() if list(union.values()).count(c) > 1}):
+        errors.append(f"MemoryPackUnion: {cls} 登记了多个编号")
 
 
 def check_patches():
-    registered = set(re.findall(r"typeof\((\w+)\)", read(MOD / "Patches/PatchRegistry.cs")))
+    # MystiaLib 的补丁登记在自己的 Bootstrap.Patches，拆分为独立插件时随之迁出。
     for source in tracked("src/MetaMystia.Mod/*.cs"):
+        registry, label = (LIB / "Bootstrap.cs", "Bootstrap.Patches") if LIB in source.parents else (MOD / "Patches/PatchRegistry.cs", "PatchRegistry.Patches")
+        registered = set(re.findall(r"typeof\((\w+)\)", read(registry)))
         text = read(source)
         for attribute in re.finditer(r"^\[HarmonyPatch\(typeof\(", text, re.M):
             name = re.compile(r"\bclass (\w+)").search(text, attribute.end())
             if name and name.group(1) not in registered:
-                errors.append(f"{source.relative_to(ROOT)}: {name.group(1)} 未登记到 PatchRegistry.Patches")
+                errors.append(f"{source.relative_to(ROOT)}: {name.group(1)} 未登记到 {label}")
+
+
+def check_injected_abstract():
+    # 继承游戏类型的抽象类会被注入，抽象成员未隐藏时越界写虚表，见 docs/reference/il2cppinterop-defects.md。
+    texts = {source: read(source) for source in tracked("src/MetaMystia.Mod/*.cs")}
+    declared = {}
+    for text in texts.values():
+        for name, base in re.findall(r"\bclass (\w+)(?:<[^>]*>)?(?:\s*:\s*([\w.]+))?", text):
+            declared[name] = base or declared.get(name, "")
+
+    def injected(name):
+        while name in declared:
+            name = declared[name]
+        return bool(name) and not re.match(r"I[A-Z]", name)
+
+    member = re.compile(r"^((?:[ \t]*\[.*\][ \t]*\n)*)([ \t]*(?!//)\S.*?\babstract (?!.*\bclass\b).*)", re.M)
+    for source, text in texts.items():
+        if any(injected(name) for name in re.findall(r"\babstract (?:partial )?class (\w+)", text)):
+            for attributes, line in member.findall(text):
+                if "HideFromIl2Cpp" not in attributes + line:
+                    errors.append(f"{source.relative_to(ROOT)}: 抽象成员未标注 [HideFromIl2Cpp] {line.strip()}")
 
 
 sys.stdout.reconfigure(encoding="utf-8")
-for check in (check_links, check_l10n, check_messages, check_patches):
+for check in (check_links, check_l10n, check_messages, check_patches, check_injected_abstract):
     check()
 for error in errors:
     print(error)

@@ -11,14 +11,19 @@ using MetaMystia.UI;
 
 namespace MetaMystia.ConsoleSystem;
 
-public readonly record struct Suggestion(string Label, string? Detail);
+public readonly record struct Suggestion(string Label, string? Detail, bool AppendSpace = true)
+{
+    public string? InsertText { get; init; }
+}
 
 /// <param name="Start">被补全片段在输入中的起始位置（含开头的 '/'）。</param>
 /// <param name="Usage">当前命令用法，正在输入的参数已高亮；不在命令参数位置时为 null。</param>
-public sealed record CompletionResult(int Start, List<Suggestion> Items, string? Usage);
+public sealed record CompletionResult(int Start, List<Suggestion> Items, string? Usage)
+{
+    public bool SubmitWhenUnengaged { get; init; }
+}
 
-[AutoLog]
-public static partial class CommandRegistry
+public static class CommandRegistry
 {
     private static RootCommand _root = null!;
     private static Parser _parser = null!;
@@ -99,27 +104,62 @@ public static partial class CommandRegistry
         }
         if (command == _root && depth < words.Length) return null;
 
+        if (partial.Length > 0 && FindSubcommand(command, partial) is { } exact
+            && exact.Arguments.Count > 0 && exact.Arguments.All(a => a.Arity.MinimumNumberOfValues == 0)
+            && exact.Handler != null)
+        {
+            var next = Complete(text + " ");
+            if (next is { Items.Count: > 0 })
+                return new CompletionResult(text.Length,
+                    next.Items.Select(item => item with
+                    {
+                        Label = " " + item.Label,
+                        InsertText = item.InsertText == null ? null : " " + item.InsertText
+                    }).ToList(), next.Usage);
+        }
+
         int argIndex = words.Length - depth;
         var candidates = new List<Suggestion>();
         if (argIndex == 0)
-            candidates.AddRange(Visible(command).Select(c => new Suggestion(c.Name, c.Description)));
+            candidates.AddRange(Visible(command).Select(c =>
+                new Suggestion(c.Name, c.Description, c.Subcommands.Count > 0 || c.Arguments.Count > 0)));
         var argument = ArgumentAt(command, argIndex);
         if (argument != null)
-            candidates.AddRange(argument.GetCompletions().Select(c => new Suggestion(c.Label, null)));
+        {
+            bool appendSpace = ArgumentAt(command, argIndex + 1) != null;
+            var completions = argument.GetCompletions().ToList();
+            var exactItems = completions.Where(c => c.Label.Equals(partial, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!appendSpace && exactItems.Count > 0 && exactItems.All(c => c.InsertText == c.Label))
+                return null;
+            candidates.AddRange(completions.Select(c => new Suggestion(c.Label, c.Detail, appendSpace)
+            {
+                InsertText = c.InsertText == c.Label ? null : c.InsertText
+            }));
+        }
+        else if (argIndex > 0 || (command != _root && command.Arguments.Count == 0 && command.Subcommands.Count == 0))
+            return null;
         string? usage = command != _root && (argument != null || command.Subcommands.Count == 0)
             ? Usage(command, argIndex) + (string.IsNullOrEmpty(argument?.Description) ? "" : ConsoleFormat.Dim("  " + argument.Description))
             : null;
-        return new CompletionResult(start, Filter(candidates, partial), usage);
+        var filtered = CompletionFilter.Apply(candidates, partial);
+        if (argument != null && ArgumentAt(command, argIndex + 1) == null && partial.Length > 0
+            && filtered.Count == 0 && command.Handler != null && _parser.Parse(text[1..]).Errors.Count == 0)
+            return null;
+        return new CompletionResult(start, filtered, usage);
     }
 
-    private static List<Suggestion> Filter(List<Suggestion> candidates, string partial)
+    internal static bool CanExecuteWithoutArguments(string text)
     {
-        var distinct = candidates.GroupBy(s => s.Label, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
-        var prefix = distinct.Where(s => s.Label.StartsWith(partial, StringComparison.OrdinalIgnoreCase));
-        var contains = distinct.Where(s => !s.Label.StartsWith(partial, StringComparison.OrdinalIgnoreCase)
-            && s.Label.Contains(partial, StringComparison.OrdinalIgnoreCase));
-        var items = prefix.Concat(contains).ToList();
-        return items.Count == 1 && items[0].Label.Equals(partial, StringComparison.OrdinalIgnoreCase) ? [] : items;
+        if (!text.StartsWith('/')) return false;
+        EnsureBuilt();
+        Command command = _root;
+        foreach (var word in text[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (FindSubcommand(command, word) is not { } sub) return false;
+            command = sub;
+        }
+        return command != _root && command.Handler != null && command.Arguments.Count > 0
+            && command.Arguments.All(a => a.Arity.MinimumNumberOfValues == 0);
     }
 
     private static Command? FindSubcommand(Command command, string name)

@@ -248,13 +248,13 @@
 
 - 操作：三端 `trial`（先后不限），跳过剧情。
 - 期望：三端进入第一轮备菜（`prepRound=1(open)`），三端 `body=#1:Manual/0`。
-- 依据：H 有 `Confirmed day destination FinalTrialAgain`；客机有 `幽幽子本体已绑定 #1`。
+- 依据：H 有 `Confirmed day destination FinalTrialAgain`；客机有 `Yuyuko bound to #1`。
 
 ### 39 一阶段失败
 
 - 操作：不填备菜直接 `prep MODE=go`，不上菜，等一阶段计时结束。
 - 期望：三端进入失败剧情，跳过后回到白天，房间人数不变。
-- 依据：H 有 `Yuyuko phase 1 settled: fund=0` 和 `Send YuyukoFailedMessage`；客机有 `收到主机的幽幽子挑战失败结果`。
+- 依据：H 有 `Yuyuko phase 1 settled: fund=0` 和 `Send YuyukoFailedMessage`；客机有 `Received Yuyuko challenge failure from host`。
 
 ### 40 一、二阶段通过
 
@@ -283,6 +283,16 @@
 
 - 操作：挑战结束后三端共同营业，各端上一单。
 - 期望：三端 `yuyuko` 为 `mode=NotChallenge … loop=none`，顾客编号从 1 开始，冻结后 `guests` 一致。
+
+## 接待统计
+
+两端普通营业，准备同用例 1–28。
+
+### 45 稀客计入接待数与图鉴
+
+- 操作：各端 `reception`；H `spawn MODE=special COUNT=1`，等 5 秒后各端再取 `reception`。
+- 期望：两端 `special` 增加 1，`sets` 增量相同，`normal` 不变；新稀客在两端 `album` 中都为 1。
+- 依据：H `Send GuestSpawnMessage` 带 `"RecordIzakaya":true`；C 有对应的 `Received`。两端读同一份存档，生成前该稀客已为 1 时图鉴部分不适用，换一位稀客。
 
 ## 未覆盖
 

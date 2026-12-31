@@ -21,6 +21,10 @@ public static class GeneralCommands
         clearCmd.SetHandler(InGameConsole.ClearLogs);
         root.AddCommand(clearCmd);
 
+        var clearHistoryCmd = new Command("clearhistory", TextId.CmdDescClearHistory.Get());
+        clearHistoryCmd.SetHandler(InGameConsole.ClearHistory);
+        root.AddCommand(clearHistoryCmd);
+
         var whereAmICmd = new Command("whereami", TextId.CmdDescWhereami.Get());
         whereAmICmd.SetHandler(WhereAmIHandler);
         root.AddCommand(whereAmICmd);

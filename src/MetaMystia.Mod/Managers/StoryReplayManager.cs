@@ -1,20 +1,18 @@
 using System.Linq;
 
-using Il2CppInterop.Runtime;
-
 using Common.UI;
 using DayScene.UI;
 using GameData;
 
 using MetaMystia.ResourceEx.Registries;
+using MetaMystia.UI;
 using SgrYuki.Utils;
 
 using static MetaMystia.UI.DaySceneSelectionMenu;
 
 namespace MetaMystia;
 
-[AutoLog]
-public static partial class StoryReplayManager
+public static class StoryReplayManager
 {
     private static MultiLanguageTextMesh.LoadLanguageType CurrentLanguage =>
         Common.UI.EscapeUtility.EscConfigPannel.CurrentSettings.CurrentLanguage;
@@ -44,26 +42,23 @@ public static partial class StoryReplayManager
         StoryReplayIndex.Rebuild();
         if (StoryReplayIndex.Packs.Count == 0)
         {
-            Log.Warning("没有可回放的对话");
+            Log.Warning("No dialog to replay");
             return;
         }
 
         OpenPackMenu();
     }
 
-    public static DaySceneChatSelectionPannel.GetSelectionConfigurationCallback CreateCollabMenuSelection() =>
-        Il2CppOutDelegate.CreateGetSelectionConfigurationCallback(
-            (data, out title, out availability, out onInteract) =>
-            {
-                title = CollabMenuTitle;
-                StoryReplayIndex.Rebuild();
-                availability = StoryReplayIndex.Packs.Count > 0;
-                onInteract = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(() =>
-                {
-                    data.closeChatSelectionPannelCallback?.Invoke();
-                    OpenReplayMenu();
-                });
-            });
+    private static readonly DaySceneSelectionItem CollabMenuItem = new();
+
+    internal static DaySceneChatSelectionPannel.GetSelectionConfigurationCallback CollabMenuSelection => CollabMenuItem.Set(
+        () => CollabMenuTitle,
+        () =>
+        {
+            StoryReplayIndex.Rebuild();
+            return StoryReplayIndex.Packs.Count > 0;
+        },
+        OpenReplayMenu);
 
     private static void OpenPackMenu()
     {
@@ -100,7 +95,7 @@ public static partial class StoryReplayManager
         var dialogs = StoryReplayIndex.GetRecentDialogs();
         if (dialogs.Count == 0)
         {
-            Log.Warning("没有最近阅读的对话");
+            Log.Warning("No recently read dialog");
             return;
         }
 
@@ -124,7 +119,7 @@ public static partial class StoryReplayManager
         var categories = StoryReplayIndex.GetCategories(pack);
         if (categories.Count == 0)
         {
-            Log.Warning($"[{pack}] 没有可用分类");
+            Log.Warning($"[{pack}] No category available");
             return;
         }
 
@@ -142,7 +137,7 @@ public static partial class StoryReplayManager
         var packages = StoryReplayIndex.GetCategories("ResourceEx");
         if (packages.Count == 0)
         {
-            Log.Warning("没有 ResourceEx 对话");
+            Log.Warning("No ResourceEx dialog");
             return;
         }
 
@@ -160,7 +155,7 @@ public static partial class StoryReplayManager
         var dialogs = StoryReplayIndex.GetDialogs("ResourceEx", package);
         if (dialogs.Count == 0)
         {
-            Log.Warning($"ResourceEx 包 {package} 没有对话");
+            Log.Warning($"ResourceEx package {package} has no dialog");
             return;
         }
 
@@ -196,7 +191,7 @@ public static partial class StoryReplayManager
         var dialogs = StoryReplayIndex.GetDialogs(pack, category, group);
         if (dialogs.Count == 0)
         {
-            Log.Warning($"[{pack}/{category}/{group}] 没有对话");
+            Log.Warning($"[{pack}/{category}/{group}] No dialog");
             return;
         }
 
@@ -213,11 +208,11 @@ public static partial class StoryReplayManager
     {
         if (!StoryReplayRecentHistory.TryResolvePackage(dialogName, out var package))
         {
-            Log.Warning($"找不到对话包: {dialogName}");
+            Log.Warning($"Dialog package not found: {dialogName}");
             return;
         }
 
-        Log.Info($"播放对话: {dialogName}");
+        Log.Info($"Playing dialog: {dialogName}");
         UniversalGameManager.OpenDialogMenu(
             package,
             onFinishCallback: null,

@@ -83,11 +83,17 @@ jobs:
       - name: 流程测试
         run: dotnet run --project tests/MetaMystia.Flow.Tests -c Release
 
+      - name: 控制台测试
+        run: dotnet run --project tests/MetaMystia.Console.Tests -c Release
+
       - name: 部署流程测试
         run: dotnet run --project tests/MetaMystia.Hosting.Tests -c Release
 
       - name: 符卡测试
         run: dotnet run --project tests/MetaMystia.Spell.Tests -c Release
+
+      - name: MystiaLib 测试
+        run: dotnet run --project tests/MetaMystia.MystiaLib.Tests -c Release
 
       - name: 构建服务端
         run: dotnet publish src/MetaMystia.Server/MetaMystia.Server.csproj -c Release --self-contained false -p:UseAppHost=false

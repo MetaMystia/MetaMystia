@@ -40,13 +40,13 @@ public sealed class IzakayaService
         return payload?.Dll;
     }
 
-    public async Task ReportEventAsync(string category, string action, string? name = null,
+    public async Task ReportEventAsync(string action, string? name = null,
         CancellationToken cancellationToken = default)
     {
         var parameters = new Dictionary<string, string>
         {
             ["ca"] = "1",
-            ["e_c"] = category,
+            ["e_c"] = "Client",
             ["e_a"] = action
         };
         if (!string.IsNullOrEmpty(name)) parameters["e_n"] = name;

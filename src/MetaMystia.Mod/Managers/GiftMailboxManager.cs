@@ -13,22 +13,14 @@ using static MetaMystia.UI.DaySceneSelectionMenu;
 
 namespace MetaMystia;
 
-[AutoLog]
-public static partial class GiftMailboxManager
+public static class GiftMailboxManager
 {
-    public static DaySceneChatSelectionPannel.GetSelectionConfigurationCallback CreateCollabMenuSelection() =>
-        Il2CppOutDelegate.CreateGetSelectionConfigurationCallback(
-            (data, out title, out availability, out onInteract) =>
-            {
-                title = TextId.GiftMailboxTitle.Get();
-                availability = GiftRegistry.Mailboxes.Count > 0;
-                onInteract = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>(() =>
-                {
-                    if (GiftRegistry.Mailboxes.Count == 0) return;
-                    data.closeChatSelectionPannelCallback?.Invoke();
-                    OpenMailboxMenu();
-                });
-            });
+    private static readonly DaySceneSelectionItem CollabMenuItem = new();
+
+    internal static DaySceneChatSelectionPannel.GetSelectionConfigurationCallback CollabMenuSelection => CollabMenuItem.Set(
+        () => TextId.GiftMailboxTitle.Get(),
+        () => GiftRegistry.Mailboxes.Count > 0,
+        OpenMailboxMenu);
 
     public static void OpenMailboxMenu() => OpenSelectionMenu(
         BuildSelectionItems(
@@ -68,7 +60,7 @@ public static partial class GiftMailboxManager
                 if (!gift.allowRepeat && product.GetAmountInStorage() > 0) return;
 
                 product.SendToStorage(suppressCallbacks: false);
-                Log.Info($"[{mailbox.Package.PackageName}] 已处理礼物发放: {gift.title}, {product.productType}={product.productId} x{product.productAmount}");
+                Log.Info($"[{mailbox.Package.PackageName}] Gift claimed: {gift.title}, {product.productType}={product.productId} x{product.productAmount}");
             }),
             overrideReplaceTextCallback: DialogRegistry.GetOverrideReplaceTextCallback(dialog));
     }

@@ -38,5 +38,12 @@ public sealed class ConsoleHistory(int capacity)
         return _cursor == -1 ? _draft : _items[^(_cursor + 1)];
     }
 
+    public void Clear()
+    {
+        _items.Clear();
+        _cursor = -1;
+        _draft = "";
+    }
+
     public void ResetCursor() => _cursor = -1;
 }

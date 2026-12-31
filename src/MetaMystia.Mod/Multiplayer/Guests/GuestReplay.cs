@@ -5,6 +5,7 @@ using UnityEngine;
 using GameData.Core.Collections.CharacterUtility;
 using GameData.Core.Collections.NightSceneUtility;
 using GameData.RunTime.Common;
+using GameData.RunTime.NightSceneUtility;
 using Night.UI.HUD.Ordering;
 using NightScene.EventUtility;
 using NightScene.GuestManagementUtility;
@@ -16,8 +17,7 @@ using SgrYuki.Utils;
 namespace MetaMystia.Multiplayer.Guests;
 
 /// <summary>客机重放原版顾客流程中由主机决定的部分。</summary>
-[AutoLog]
-public static partial class GuestReplay
+public static class GuestReplay
 {
     /// <summary>
     /// 对应 SpawnNormalGuestGroupExtern 与 SpawnSpecialGuestGroup 的前半段：构造控制器并执行 PostInitializeGuestGroup。
@@ -52,6 +52,11 @@ public static partial class GuestReplay
             if (!RunTimeScheduler.IsChallenge() && special.IsHerself
                 && RunTimeScheduler.ContainsSpecialNPCServeInWorkMission(info.Ids[0], out int _))
                 manager.guestIconManager.SwitchState(special, GuestState.ServeInWorkMissionIcon);
+            if (info.RecordIzakaya && IzakayaConfigure.Instance.IzakayaData is { } izakaya)
+            {
+                EventManager.Instance.AddServedGuest(special.guestInstances.Length, true);
+                RunTimeAlbum.RecordSpecialGuestIzakaya(info.Ids[0], izakaya.Id);
+            }
             controller = special;
         }
         GuestRegistry.Current.Attach(guest, controller);

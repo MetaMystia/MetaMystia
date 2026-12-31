@@ -12,8 +12,7 @@ using MetaMystia.UI;
 namespace MetaMystia.Multiplayer;
 
 /// <summary>游戏端连接入口；服务器和客户端拥有全部网络状态。</summary>
-[AutoLog]
-public static partial class GameSession
+public static class GameSession
 {
     public const int DefaultPort = 40815;
     public static int ConfigPort => ConfigManager.DefaultPort?.Value ?? DefaultPort;
@@ -44,7 +43,7 @@ public static partial class GameSession
         if (!CanStart()) return;
         Stop();
         CurrentPort = port < 0 ? ConfigPort : port;
-        lan = new(CurrentPort, ConfigManager.MaxPlayers.Value, GameMessageRules.Create(),
+        lan = new(CurrentPort, ConfigManager.MaxPlayers.Value,
             new(Versions.Current.Protocol, Plugin.GameVersion, Plugin.ModVersion), EnableIPv6);
         var session = lan;
         Attach(session.Client);
@@ -110,7 +109,14 @@ public static partial class GameSession
         joinability = Task.CompletedTask;
         client.CallbackError += error => Log.Error($"Network callback: {error}");
         if (lan != null) lan.Server.CallbackError += error => Log.Error($"Server callback: {error}");
-        client.StateChanged += () => ApplyState(client);
+        client.RosterChanged += () => ApplyState(client);
+        client.MotionChanged += (uid, motion) =>
+        {
+            if (Client != client) return;
+            State = State.WithMotion(uid, motion, out var player);
+            if (player != null && PlayerManager.TryGetVisiblePeer(uid, out var peer))
+                peer.ApplyMotion(player);
+        };
         client.MessageReceived += GameMessages.Receive;
         client.ChatRejected += error => InGameConsole.LogError(NetworkNotice.Describe(error));
         client.NoticeReceived += notice =>
@@ -143,9 +149,14 @@ public static partial class GameSession
             GameFlow.ResetGameplay(resume: resumeGameplay && previous != 0 && RoomMembershipId == 0);
             DayDestinationManager.ResetSession();
             YuyukoGuestSync.Reset();
-            RoomClock.Reset();
         }
         PlayerManager.ApplyNetworkState(State, previous != RoomMembershipId);
+    }
+
+    internal static void SetLocalProfile(Skin skin)
+    {
+        Client.SetProfile(PlayerIdentity.Name, skin, GameFlow.LocalScene, GameFlow.Stage);
+        State = Client.State;
     }
 
     public static void Tick()
@@ -168,12 +179,11 @@ public static partial class GameSession
         }
         if (IsRoomHost && !IsConnecting && joinability.IsCompleted && Room.Joinable != GameFlow.CanOpenRoom)
             SetJoinable(GameFlow.CanOpenRoom);
-        if (RoomClock.Now >= nextMotion)
+        if (Environment.TickCount64 >= nextMotion)
         {
-            nextMotion = RoomClock.Now + 2000;
+            nextMotion = Environment.TickCount64 + 2000;
             PlayerProfile.SendMotion();
         }
-        RoomClock.Tick();
     }
 
     public static Task SetJoinable(bool allowed, System.Action<bool> completed = null)
@@ -229,7 +239,6 @@ public static partial class GameSession
         PlayerManager.ClearPeers();
         PlayerManager.Local.Uid = 0;
         YuyukoGuestSync.Reset();
-        RoomClock.Reset();
         if (wasOnline) InGameConsole.ShowPassive(TextId.MultiplayerDisconnected.Get());
     }
 

@@ -17,5 +17,13 @@ public static class MultiplayerStatus
         : TextId.NetworkStatus.Get(RoleTag, GameSession.Client.Uid, GameSession.State.World.Length, GameSession.State.MaxPlayers,
             GameSession.Room is { } room ? RoomCode.Format(room.Id) : "—", GameSession.Room?.Members.Length ?? 0, GameSession.Client.Latency);
     public static string DebugText => $"{Plugin.GameVersion}: {Plugin.ModVersion}, {System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {DateTimeOffset.Now}\n{BriefStatus}";
-    public static string GetStatus() => BriefStatus + "\n" + string.Join("\n", GameSession.State.World.Select(p => $"{p.Uid}: {p.Name} ({p.Scene})"));
+    public static string GetStatus()
+    {
+        if (!GameSession.IsOnline) return BriefStatus;
+        var world = GameSession.State.World;
+        string header = TextId.MpStatusOnlinePlayers.Get(world.Length);
+        return world.Length == 0
+            ? $"{BriefStatus}\n{header}"
+            : $"{BriefStatus}\n{header}\n{string.Join("\n", world.Select(p => $"  {p.Uid}: {p.Name} ({p.Scene})"))}";
+    }
 }
