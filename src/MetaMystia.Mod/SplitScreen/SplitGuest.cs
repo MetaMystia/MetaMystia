@@ -29,6 +29,23 @@ public static class SplitGuest
     public static bool Active => launch.HasValue;
     public static string DataPath(string root) => Path.Combine(root, "SplitScreen");
 
+    #region 最近存档
+    // 原版记在注册表里，两个进程共用；2P 改记在自己的目录。
+
+    public const string LastSlotKey = "LAST_SAVED_SAVEFILE";
+
+    public static int ReadLastSlot(int fallback)
+    {
+        var path = LastSlotPath(DataPath(Application.persistentDataPath));
+        return File.Exists(path) && int.TryParse(File.ReadAllText(path), out var slot) ? slot : fallback;
+    }
+
+    public static void WriteLastSlot(string dataPath, int slot) => File.WriteAllText(LastSlotPath(dataPath), slot.ToString());
+
+    private static string LastSlotPath(string dataPath) => Path.Combine(dataPath, "last-slot");
+
+    #endregion
+
     /// <summary>插件加载时调用，早于游戏读取设置和存档。</summary>
     public static void Initialize()
     {

@@ -96,5 +96,12 @@ public static class SplitWindow
     public static bool IsMinimized(IntPtr window) => IsIconic(window);
     public static void SetMinimized(IntPtr window, bool minimized) => ShowWindow(window, minimized ? Minimize : ShowNoActivate);
     public static bool IsForeground(IntPtr window) => GetForegroundWindow() == window;
+
+    public static bool IsForegroundProcess(int process)
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out var owner);
+        return owner == process;
+    }
+
     public static void Focus(IntPtr window) => SetForegroundWindow(window);
 }

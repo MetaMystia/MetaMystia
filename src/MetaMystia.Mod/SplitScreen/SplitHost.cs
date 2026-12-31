@@ -15,32 +15,36 @@ using MetaMystia.UI;
 namespace MetaMystia.SplitScreen;
 
 /// <summary>
-/// 分屏的 1P 一侧：复制存档、启动 2P 进程、左右排布两个窗口并转发 2P 的输入。
+/// 分屏的 1P 一侧：准备 2P 的存档、启动 2P 进程、左右排布两个窗口并转发 2P 的输入。
 /// 1P 原来占用的区域（全屏时为整个显示器）平分给两个窗口。
 /// </summary>
 public static class SplitHost
 {
-    private const string LastSlotKey = "LAST_SAVED_SAVEFILE";
+    private const float QuitTimeout = 10f;
 
     private static SplitLink link;
-    private static Process guest;
+    private static Process guest, leaving;
     private static IntPtr window;
     private static SplitWindow.Rect area;
     private static long restoreStyle;
     private static (int Width, int Height, FullScreenMode Mode) restore;
     private static bool wasForeground;
+    private static bool ownsRoom;
 
     public static bool Active => link != null;
     public static bool Swapped { get; private set; }
 
-    public static void Start()
+    /// <param name="copy">重新从 1P 复制存档，2P 原来的进度改名保留；否则沿用 2P 自己的进度。</param>
+    public static void Start(bool copy)
     {
         if (Active || SplitGuest.Active) return;
-        int slot = PlayerPrefs.GetInt(LastSlotKey, -1);
+        int slot = PlayerPrefs.GetInt(SplitGuest.LastSlotKey, -1);
         var root = Application.persistentDataPath;
-        if (!File.Exists(SavePath(root, slot))) { InGameConsole.LogError(TextId.SplitNoSave.Get()); return; }
+        copy |= !HasSaves(SplitGuest.DataPath(root));
+        if (copy && !File.Exists(SavePath(root, slot))) { InGameConsole.LogError(TextId.SplitNoSave.Get()); return; }
         if (!GameSession.HasLocalServer && GameSession.IsConnectingOrOnline) { InGameConsole.LogError(TextId.SplitLanOnly.Get()); return; }
-        if (!GameSession.HasLocalServer) GameSession.StartHost();
+        ownsRoom = !GameSession.HasLocalServer;
+        if (ownsRoom) GameSession.StartHost();
         if (!GameSession.HasLocalServer) return;
 
         window = SplitWindow.Find();
@@ -50,7 +54,7 @@ public static class SplitHost
         var name = $"MetaMystia.Split.{Environment.ProcessId}.{Environment.TickCount64}";
         link = SplitLink.Create(name);
         link.State.HostWindow = (long)window;
-        PluginHost.Instance.StartManagedCoroutine(Launch(root, slot,
+        PluginHost.Instance.StartManagedCoroutine(Launch(root, copy ? slot : -1,
             new(name, Environment.ProcessId, GameSession.CurrentPort, PlayerIdentity.Sanitize(PlayerIdentity.Name + "-2P"))));
     }
 
@@ -62,7 +66,9 @@ public static class SplitHost
         // 2P 读到退出标记或发现 1P 退出后自行关闭；映射由 2P 继续持有到它退出。
         link.Dispose();
         link = null;
-        guest = null;
+        (leaving, guest) = (guest, null);
+        // 房间里还有其他局域网玩家时保留。
+        if (ownsRoom && PlayerManager.Peers.Count <= 1) GameSession.Stop();
         SplitWindow.SetStyle(window, restoreStyle);
         Screen.SetResolution(restore.Width, restore.Height, restore.Mode, 0);
         InGameConsole.ShowPassive(TextId.SplitStopped.Get());
@@ -86,21 +92,32 @@ public static class SplitHost
             var (x, width) = Half(!Swapped);
             if (current.Left != x || current.Top != area.Top || current.Width != width || current.Height != area.Height) ApplyLayout();
         }
+        // 2P 启动时创建的窗口会抢到前台，此时它的模组还没有加载，由 1P 取回。
+        if (guest != null && SplitWindow.IsForegroundProcess(guest.Id)) SplitWindow.Focus(window);
         bool foreground = SplitWindow.IsForeground(window);
         if (foreground && !wasForeground) link.State.RaiseSequence++;
         wasForeground = foreground;
-        SplitInput.UpdateHost();
+        SplitInput.UpdateHost(foreground);
     }
 
     private static IEnumerator Launch(string root, int slot, SplitLink.Launch launch)
     {
         ApplyLayout();
-        var copy = Task.Run(() => CloneSaves(root, slot));
-        while (!copy.IsCompleted) yield return null;
-        if (!Active) yield break;
-        if (!copy.IsCompletedSuccessfully)
+        // 上一个 2P 进程退出前仍占用存档目录和单实例互斥量。
+        float deadline = Time.realtimeSinceStartup + QuitTimeout;
+        while (leaving is { HasExited: false })
         {
-            Log.Error($"Failed to copy saves for the split screen guest: {copy.Exception?.GetBaseException()}");
+            if (Time.realtimeSinceStartup > deadline) leaving.Kill();
+            yield return null;
+        }
+        leaving = null;
+        if (!Active) yield break;
+        var saves = Task.Run(() => PrepareSaves(root, slot));
+        while (!saves.IsCompleted) yield return null;
+        if (!Active) yield break;
+        if (!saves.IsCompletedSuccessfully)
+        {
+            Log.Error($"Failed to prepare saves for the split screen guest: {saves.Exception?.GetBaseException()}");
             Stop();
             yield break;
         }
@@ -110,25 +127,33 @@ public static class SplitHost
         SplitInput.BeginHost(link);
     }
 
-    /// <summary>2P 只拿到 1P 上次保存的存档，因此标题界面的「继续」必然读取它。</summary>
-    private static void CloneSaves(string root, int slot)
+    /// <summary>slot 不为 -1 时把 1P 的这个存档复制为 2P 的新进度。2P 存档面板里只有自己的存档。</summary>
+    private static void PrepareSaves(string root, int slot)
     {
         var target = SplitGuest.DataPath(root);
-        if (Directory.Exists(target)) Directory.Delete(target, true);
-        Directory.CreateDirectory(Path.GetDirectoryName(SavePath(target, slot)));
-        File.Copy(SavePath(root, slot), SavePath(target, slot));
-        var binding = Path.Combine(root, "Memory", "Mystia.binding");
-        if (File.Exists(binding)) File.Copy(binding, Path.Combine(target, "Memory", "Mystia.binding"));
-
-        var settings = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "Memory", "Mystia.setting")));
-        settings["MusicVol"] = 0f;   // 两个窗口同时放音乐会错位重叠
+        if (slot != -1)
+        {
+            if (HasSaves(target)) Directory.Move(target, $"{target}.{DateTime.Now:yyyyMMdd-HHmmss}");
+            else if (Directory.Exists(target)) Directory.Delete(target, true);
+            Directory.CreateDirectory(SaveFolder(target));
+            File.Copy(SavePath(root, slot), SavePath(target, slot));
+            SplitGuest.WriteLastSlot(target, slot);
+            var binding = Path.Combine(root, "Memory", "Mystia.binding");
+            if (File.Exists(binding)) File.Copy(binding, Path.Combine(target, "Memory", "Mystia.binding"));
+        }
+        var settingPath = Path.Combine(target, "Memory", "Mystia.setting");
+        bool first = !File.Exists(settingPath);
+        var settings = JsonNode.Parse(File.ReadAllText(first ? Path.Combine(root, "Memory", "Mystia.setting") : settingPath));
+        if (first) settings["MusicVol"] = 0f;   // 两个窗口同时放音乐会错位重叠
         settings["RunInBackground"] = true;
         settings["FullScreenMode"] = (int)FullScreenMode.Windowed;
-        File.WriteAllText(Path.Combine(target, "Memory", "Mystia.setting"), settings.ToJsonString());
+        File.WriteAllText(settingPath, settings.ToJsonString());
     }
 
-    private static string SavePath(string root, int slot) =>
-        Path.Combine(root, "Memory", "Save", "BetaV9", $"Mystia#{slot}.memory");
+    private static string SaveFolder(string root) => Path.Combine(root, "Memory", "Save", "BetaV9");
+    private static string SavePath(string root, int slot) => Path.Combine(SaveFolder(root), $"Mystia#{slot}.memory");
+    private static bool HasSaves(string root) =>
+        Directory.Exists(SaveFolder(root)) && Directory.EnumerateFiles(SaveFolder(root), "Mystia#*.memory").Any();
 
     private static ProcessStartInfo GuestProcess(string root, SplitLink.Launch launch)
     {

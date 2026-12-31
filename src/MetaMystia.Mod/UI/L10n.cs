@@ -279,6 +279,7 @@ public enum TextId
 
     // Subcommand descriptions (short)
     SplitDescStart,
+    SplitDescCopy,
     SplitDescStop,
     SplitDescSwap,
     SplitDescInput,

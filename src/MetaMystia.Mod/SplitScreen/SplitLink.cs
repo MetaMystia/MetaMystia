@@ -6,7 +6,7 @@ using System.Threading;
 
 namespace MetaMystia.SplitScreen;
 
-public enum InputPacketKind { Keyboard, Gamepad }
+public enum InputPacketKind { Keyboard, Gamepad, Release }
 
 /// <summary>一次原始状态事件的内容，格式由设备布局决定。</summary>
 [StructLayout(LayoutKind.Sequential)]

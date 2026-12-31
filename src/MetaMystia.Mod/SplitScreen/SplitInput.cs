@@ -43,9 +43,11 @@ public static unsafe class SplitInput
     private static SplitLink link;
     private static int gamepadId;
     private static readonly byte[] sharedState = new byte[KeyboardBytes];
+    private static bool foreground, forwarded;
 
     private static InputDevice virtualKeyboard, virtualGamepad;
     private static int appliedGamepad;
+    private static bool releasing;
 
     public static SplitInputMode Mode { get; set; }
     public static bool SharesKeyboard => gamepadId == 0;
@@ -66,19 +68,38 @@ public static unsafe class SplitInput
     }
 
     /// <summary>设备接入、拔出或切换模式后重新选择 2P 的手柄。</summary>
-    public static void UpdateHost()
+    public static void UpdateHost(bool isForeground)
     {
         if (link == null) return;
+        foreground = isForeground;
+        // 这两种情况下收不到或不再转发松开事件。
+        if (!foreground || SharesKeyboard && InGameConsole.IsOpen) ReleaseGuest();
         InputDevice chosen = null;
         if (Mode != SplitInputMode.Keyboard)
             foreach (var device in InputSystem.devices)
                 if (device.enabled && device.TryCast<Gamepad>() != null) chosen = device;
         int id = chosen?.deviceId ?? 0;
         if (id == gamepadId) return;
+        ReleaseGuest();
         gamepadId = id;
-        Array.Clear(sharedState);
         link.GamepadLayout = chosen?.layout ?? "";
         Log.Info($"Split screen 2P input: {chosen?.layout ?? "shared keyboard"}");
+    }
+
+    /// <summary>让 2P 松开全部按键。</summary>
+    private static void ReleaseGuest()
+    {
+        if (!forwarded) return;
+        forwarded = false;
+        Array.Clear(sharedState);
+        link.Push(InputPacketKind.Release, default);
+    }
+
+    private static void Forward(InputPacketKind kind, ReadOnlySpan<byte> state)
+    {
+        if (!foreground) return;
+        forwarded = true;
+        link.Push(kind, state);
     }
 
     private static void OnHostEvent(InputEventPtr pointer, InputDevice device)
@@ -89,7 +110,7 @@ public static unsafe class SplitInput
         if (gamepadId != 0)
         {
             if (device.deviceId != gamepadId) return;
-            link.Push(InputPacketKind.Gamepad, state);
+            Forward(InputPacketKind.Gamepad, state);
             pointer.handled = true;
         }
         else if (!InGameConsole.IsOpen && state.Length >= KeyboardBytes && device.TryCast<Keyboard>() != null)
@@ -106,7 +127,7 @@ public static unsafe class SplitInput
         }
         if (guest.SequenceEqual(sharedState)) return;
         guest.CopyTo(sharedState);
-        link.Push(InputPacketKind.Keyboard, guest);
+        Forward(InputPacketKind.Keyboard, guest);
     }
 
     private static byte[] KeyMask(IEnumerable<string> names)
@@ -157,8 +178,20 @@ public static unsafe class SplitInput
             var layout = source.GamepadLayout;
             virtualGamepad = layout == "" ? null : InputSystem.AddDevice(layout, "SplitScreenGamepad", null);
         }
+        if (releasing)
+        {
+            releasing = false;
+            InputSystem.ResetDevice(virtualKeyboard, false);
+            if (virtualGamepad != null) InputSystem.ResetDevice(virtualGamepad, false);
+        }
         while (source.TryPull(out var packet))
         {
+            if (packet.Kind == InputPacketKind.Release)
+            {
+                // 本帧排队的事件还没有处理，下一帧再复位。
+                releasing = true;
+                break;
+            }
             var device = packet.Kind == InputPacketKind.Keyboard ? virtualKeyboard : virtualGamepad;
             if (device == null) continue;
             var buffer = StateEvent.From(device, out var pointer, Allocator.Temp);

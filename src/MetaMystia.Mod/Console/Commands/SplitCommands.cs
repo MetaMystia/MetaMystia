@@ -13,8 +13,11 @@ public static class SplitCommands
     {
         var split = new Command("split", TextId.CmdDescSplit.Get());
         var start = new Command("start", TextId.SplitDescStart.Get());
-        start.SetHandler(SplitHost.Start);
+        start.SetHandler(() => SplitHost.Start(copy: false));
         split.AddCommand(start);
+        var copy = new Command("copy", TextId.SplitDescCopy.Get());
+        copy.SetHandler(() => SplitHost.Start(copy: true));
+        split.AddCommand(copy);
         var stop = new Command("stop", TextId.SplitDescStop.Get());
         stop.SetHandler(SplitHost.Stop);
         split.AddCommand(stop);
