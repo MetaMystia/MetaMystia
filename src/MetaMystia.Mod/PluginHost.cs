@@ -67,6 +67,7 @@ public class PluginHost : MonoBehaviour
 
         SplitHost.Update();
         SplitGuest.Update();
+        SplitView.Update();
 
         PluginManager.HandleShortcuts();
     }

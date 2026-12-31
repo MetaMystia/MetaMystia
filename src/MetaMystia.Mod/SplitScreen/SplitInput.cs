@@ -6,6 +6,9 @@ using Unity.Collections;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
+using DEYU.AdpUISystem.Managers;
+using DEYU.InputHelper;
+
 using MetaMystia.UI;
 
 namespace MetaMystia.SplitScreen;
@@ -24,11 +27,17 @@ public static unsafe class SplitInput
     private const int StateOffset = 24;
     private const int KeyboardBytes = 14;
 
-    /// <summary>共用键盘时 2P 按键 → 该键在 2P 游戏里等同的默认按键。</summary>
-    private static readonly (Key Physical, Key Logical)[] SharedKeys =
-    [
-        (Key.UpArrow, Key.W), (Key.DownArrow, Key.S), (Key.LeftArrow, Key.A), (Key.RightArrow, Key.D),
-    ];
+    /// <summary>共用键盘时 2P 的按键：原版默认键 → 2P 使用的键。2P 改用这些绑定，界面提示随之变化。</summary>
+    private static readonly Dictionary<string, string> guestKeys = new()
+    {
+        ["w"] = "upArrow", ["s"] = "downArrow", ["a"] = "leftArrow", ["d"] = "rightArrow",
+        ["j"] = "numpad1", ["k"] = "numpad2", ["ctrl"] = "numpad3",
+        ["q"] = "numpad4", ["f"] = "numpad5", ["e"] = "numpad6",
+        ["z"] = "numpad7", ["r"] = "numpad8", ["x"] = "numpad9",
+        ["shift"] = "numpad0", ["c"] = "numpadPeriod", ["y"] = "numpadEnter",
+        ["tab"] = "numpadPlus", ["backquote"] = "numpadMinus", ["m"] = "numpadMultiply", ["escape"] = "numpadDivide",
+    };
+    private static readonly byte[] guestKeyMask = KeyMask(guestKeys.Values);
 
     private static Il2CppSystem.Action<InputEventPtr, InputDevice> listener;
     private static SplitLink link;
@@ -90,17 +99,25 @@ public static unsafe class SplitInput
     private static void SplitKeyboard(Span<byte> keys)
     {
         Span<byte> guest = stackalloc byte[KeyboardBytes];
-        guest.Clear();
-        foreach (var (physical, logical) in SharedKeys)
+        for (int i = 0; i < KeyboardBytes; i++)
         {
-            int bit = (int)physical;
-            if ((keys[bit >> 3] & 1 << (bit & 7)) == 0) continue;
-            keys[bit >> 3] &= (byte)~(1 << (bit & 7));
-            guest[(int)logical >> 3] |= (byte)(1 << ((int)logical & 7));
+            guest[i] = (byte)(keys[i] & guestKeyMask[i]);
+            keys[i] &= (byte)~guestKeyMask[i];
         }
         if (guest.SequenceEqual(sharedState)) return;
         guest.CopyTo(sharedState);
         link.Push(InputPacketKind.Keyboard, guest);
+    }
+
+    private static byte[] KeyMask(IEnumerable<string> names)
+    {
+        var mask = new byte[KeyboardBytes];
+        foreach (var name in names)
+        {
+            int bit = (int)Enum.Parse<Key>(name, true);
+            mask[bit >> 3] |= (byte)(1 << (bit & 7));
+        }
+        return mask;
     }
 
     #endregion
@@ -111,7 +128,24 @@ public static unsafe class SplitInput
     {
         InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
         virtualKeyboard = InputSystem.AddDevice("Keyboard", "SplitScreenKeyboard", null);
+        BindGuestKeys();
         Listen(OnGuestEvent);
+    }
+
+    /// <summary>原版读取绑定设置时会清空覆盖，之后需要重新应用。</summary>
+    public static void BindGuestKeys()
+    {
+        const string prefix = "<Keyboard>/";
+        foreach (var map in AdpUIPanelManager.PlayerInput.actions.actionMaps)
+            foreach (var action in map.actions)
+                for (int i = 0; i < action.bindings.Count; i++)
+                {
+                    var path = action.bindings[i].path;
+                    if (path == null || !path.StartsWith(prefix)) continue;
+                    if (guestKeys.TryGetValue(path[prefix.Length..], out var key))
+                        InputActionRebindingExtensions.ApplyBindingOverride(action, i, prefix + key);
+                }
+        DynamicDeviceActionProvider.Instance.UpdateInputDevice();
     }
 
     public static void UpdateGuest(SplitLink source)

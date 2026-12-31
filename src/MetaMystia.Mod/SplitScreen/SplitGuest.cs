@@ -10,6 +10,7 @@ using GamePlatform.MonoScripts;
 using GamePlatform.Systems;
 
 using MetaMystia.Multiplayer;
+using MetaMystia.MystiaLib.Keybinding;
 
 namespace MetaMystia.SplitScreen;
 
@@ -36,6 +37,7 @@ public static class SplitGuest
         host = Process.GetProcessById(launch.Value.HostProcess);
         // 两个进程共用配置文件，2P 的改动只留在内存里。
         ConfigManager.Config.SaveOnConfigSet = false;
+        KeybindStore.ReadOnly = true;
         ConfigManager.PlayerId.Value = launch.Value.PlayerName;
         Log.Message($"Split screen guest started, host process {host.Id}, port {launch.Value.Port}");
     }

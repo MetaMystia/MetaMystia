@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 using Common.UI;
 using DEYU.AdpUISystem.ComponentCollection;
 
+using MetaMystia.SplitScreen;
 using MetaMystia.UI;
 
 using static MetaMystia.Patch.HarmonyPrefixFlow;
@@ -22,5 +23,12 @@ public class AdpPlayerInputWrapperPatch
             || callbackContext.action.name == InputNames.Action.Shared.Point)
             return RunOriginal;
         return SkipOriginal;
+    }
+
+    [HarmonyPatch(nameof(AdpPlayerInputWrapper.UpdateBindings))]
+    [HarmonyPostfix]
+    public static void UpdateBindings_Postfix()
+    {
+        if (SplitGuest.Active) SplitInput.BindGuestKeys();
     }
 }
