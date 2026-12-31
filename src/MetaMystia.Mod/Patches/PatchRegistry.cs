@@ -8,6 +8,9 @@ public static class PatchRegistry
     public static readonly Type[] Patches = [
         // Launch
         typeof(SteamPlatformProfilePatch),
+        typeof(GamePlatformManagerImplPatch),
+        typeof(PlayerPrefsPatch),
+        typeof(ScreenPatch),
 
         // SceneManager Patches
         typeof(MainSceneManagerPatch),
