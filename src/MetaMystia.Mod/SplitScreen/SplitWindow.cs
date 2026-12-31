@@ -40,9 +40,9 @@ public static class SplitWindow
     [DllImport("user32")] private static extern bool SetForegroundWindow(IntPtr window);
 
     private const int StyleIndex = -16, ExtendedStyleIndex = -20;
-    private const long Popup = 0x80000000, Visible = 0x10000000, NoActivate = 0x08000000;
+    private const long Popup = 0x80000000, Visible = 0x10000000, NoActivate = 0x08000000, ToolWindow = 0x80, AppWindow = 0x40000;
     private const uint KeepSize = 0x1, KeepPosition = 0x2, KeepOrder = 0x4, DoNotActivate = 0x10, FrameChanged = 0x20;
-    private const int ShowNoActivate = 4, Minimize = 7;
+    private const int HideWindow = 0, ShowNoActivate = 4, Minimize = 7;
 
     /// <summary>本进程的 Unity 主窗口；BepInEx 控制台等其他窗口不算。</summary>
     public static IntPtr Find()
@@ -78,9 +78,14 @@ public static class SplitWindow
     public static void SetStyle(IntPtr window, long style) => SetWindowLongPtrW(window, StyleIndex, (IntPtr)style);
     public static void SetBorderless(IntPtr window) => SetStyle(window, Popup | Visible);
 
-    /// <summary>点击也不获得焦点，键盘始终留在 1P 窗口。</summary>
-    public static void SetNeverActivate(IntPtr window) =>
-        SetWindowLongPtrW(window, ExtendedStyleIndex, (IntPtr)((long)GetWindowLongPtrW(window, ExtendedStyleIndex) | NoActivate));
+    /// <summary>2P 窗口附属于 1P 窗口：点击也不获得焦点，键盘始终留在 1P；不单独出现在任务栏和切换列表中。</summary>
+    public static void MakeCompanion(IntPtr window)
+    {
+        ShowWindow(window, HideWindow);
+        var style = (long)GetWindowLongPtrW(window, ExtendedStyleIndex);
+        SetWindowLongPtrW(window, ExtendedStyleIndex, (IntPtr)(style & ~AppWindow | NoActivate | ToolWindow));
+        ShowWindow(window, ShowNoActivate);
+    }
 
     public static void Place(IntPtr window, int x, int y, int width, int height) =>
         SetWindowPos(window, IntPtr.Zero, x, y, width, height, KeepOrder | DoNotActivate | FrameChanged);

@@ -74,7 +74,7 @@ public static class SplitGuest
         {
             window = SplitWindow.Find();
             if (window == IntPtr.Zero) return;
-            SplitWindow.SetNeverActivate(window);
+            SplitWindow.MakeCompanion(window);
             link.State.GuestWindow = (long)window;
         }
         ref var state = ref link.State;
