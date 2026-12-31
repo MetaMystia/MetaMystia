@@ -18,8 +18,7 @@ namespace MetaMystia.ResourceEx.Registries;
 /// 装饰注册器：按资源包 decorations 声明创建对应的代码实现与原版 Decoration，并汇总白天效果。
 /// 物品配置合并、ID 冲突及语言由 ItemRegistry 统一处理。本类不含任何具体装饰的内容。
 /// </summary>
-[AutoLog]
-public static partial class DecorationRegistry
+public static class DecorationRegistry
 {
     /// <summary>implementation → 代码实现。新增装饰实现时在此加一行。</summary>
     private static readonly Dictionary<string, Func<int, DecorationBaseEx>> Implementations = new()
@@ -34,17 +33,17 @@ public static partial class DecorationRegistry
     {
         if (!Implementations.TryGetValue(config.implementation ?? string.Empty, out var create))
         {
-            Log.LogWarning($"装饰 {config.id} 的实现 {config.implementation} 不存在，跳过注册");
+            Log.Warning($"装饰 {config.id} 的实现 {config.implementation} 不存在，跳过注册");
             return null;
         }
         if (!Enum.IsDefined(config.decorationType))
         {
-            Log.LogWarning($"装饰 {config.id} 的类型 {config.decorationType} 无效，跳过注册");
+            Log.Warning($"装饰 {config.id} 的类型 {config.decorationType} 无效，跳过注册");
             return null;
         }
         if (!RexAssetRegistry.TryGetSprite(config.spritePath, out var sprite))
         {
-            Log.LogWarning($"装饰 {config.id} 图标加载失败: {config.spritePath}，跳过注册");
+            Log.Warning($"装饰 {config.id} 图标加载失败: {config.spritePath}，跳过注册");
             return null;
         }
 
@@ -58,7 +57,7 @@ public static partial class DecorationRegistry
     {
         if (T.CheckDependencies() is { } reason)
         {
-            Log.LogWarning($"装饰 {id} {reason}，跳过注册");
+            Log.Warning($"装饰 {id} {reason}，跳过注册");
             return null;
         }
 

@@ -7,8 +7,7 @@ using MetaMystia.ResourceEx.Registries;
 namespace MetaMystia.Patch;
 
 [HarmonyPatch(typeof(GameData.RunTime.Common.RunTimePlayerData))]
-[AutoLog]
-public partial class RunTimePlayerDataPatch
+public class RunTimePlayerDataPatch
 {
     // 原版在此将白天移速重置为等级值。
     [HarmonyPatch(nameof(RunTimePlayerData.MountAndOverridePlayerRuntimeData))]
