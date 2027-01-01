@@ -29,6 +29,9 @@ internal static class KeybindStore
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
+    /// <summary>不写回文件，改动只在本次运行有效。</summary>
+    public static bool ReadOnly { get; set; }
+
     private static string FilePath => Path.Combine(Paths.ConfigPath, Bootstrap.Id + ".bindings.json");
 
     /// <summary>
@@ -87,6 +90,7 @@ internal static class KeybindStore
 
     private static void Write(List<Entry> entries)
     {
+        if (ReadOnly) return;
         var text = Serialize(entries);
         try
         {

@@ -36,6 +36,7 @@ public class Plugin : BasePlugin
     public override void Load()
     {
         ConfigManager.InitConfigs();
+        SplitScreen.SplitGuest.Initialize();
         L10n.Initialize();
         MystiaLib.Bootstrap.Initialize();
         Hotkeys.Register();

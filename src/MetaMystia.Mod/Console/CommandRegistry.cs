@@ -38,6 +38,7 @@ public static class CommandRegistry
         Commands.GeneralCommands.Register(_root);
         Commands.GetCommands.Register(_root);
         Commands.MpCommands.Register(_root);
+        Commands.SplitCommands.Register(_root);
         Commands.SkinCommands.Register(_root);
         Commands.DebugCommands.Register(_root);
         Commands.LinkCommands.Register(_root);

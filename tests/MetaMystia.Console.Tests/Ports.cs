@@ -62,6 +62,7 @@ namespace MetaMystia.ConsoleSystem.Commands
     }
     internal static class GetCommands { internal static void Register(RootCommand root) { } }
     internal static class MpCommands { internal static void Register(RootCommand root) { } }
+    internal static class SplitCommands { internal static void Register(RootCommand root) { } }
     internal static class SkinCommands { internal static void Register(RootCommand root) { } }
     internal static class DebugCommands { internal static void Register(RootCommand root) { } }
     internal static class LinkCommands { internal static void Register(RootCommand root) { } }

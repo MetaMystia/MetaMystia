@@ -270,6 +270,7 @@ public enum TextId
     CmdDescClearHistory,
     CmdDescGet,
     CmdDescMp,
+    CmdDescSplit,
     CmdDescSkin,
     CmdDescDebug,
     CmdDescWhereami,
@@ -277,6 +278,15 @@ public enum TextId
     // Subcommand help headers
 
     // Subcommand descriptions (short)
+    SplitDescStart,
+    SplitDescCopy,
+    SplitDescStop,
+    SplitDescSwap,
+    SplitDescInput,
+    SplitStarted,
+    SplitStopped,
+    SplitNoSave,
+    SplitLanOnly,
     MpDescStart,
     MpDescStop,
     MpDescRestart,

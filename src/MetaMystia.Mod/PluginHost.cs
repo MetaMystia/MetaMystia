@@ -9,6 +9,7 @@ using UnityEngine;
 using Common.UI;
 
 using MetaMystia.Multiplayer;
+using MetaMystia.SplitScreen;
 using MetaMystia.UI;
 using SgrYuki;
 
@@ -47,6 +48,7 @@ public class PluginHost : MonoBehaviour
     {
         InGameConsole.Initialize();
         ResourceExManager.FlushPendingConsoleLogs();
+        SplitGuest.OnHostReady();
     }
 
     [HideFromIl2Cpp]
@@ -62,6 +64,10 @@ public class PluginHost : MonoBehaviour
         InGameConsole.Update();
         PlayerListPanel.Update();
         EmoteWheel.Update();
+
+        SplitHost.Update();
+        SplitGuest.Update();
+        SplitView.Update();
 
         PluginManager.HandleShortcuts();
     }
@@ -91,6 +97,7 @@ public class PluginHost : MonoBehaviour
 
     private void OnDestroy()
     {
+        SplitHost.Stop();
         GameSession.Stop();
         StopAllCoroutines();
     }
